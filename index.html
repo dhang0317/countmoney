@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>總務新台幣帳本｜單屏免捲動極簡版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        obsidian: '#000000',
+                        surface: '#0D0D0F',
+                        surfaceElevated: '#151519',
+                        champagne: '#D4AF37',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html, body {
+            height: 100dvh;
+            width: 100vw;
+            overflow: hidden;
+            background-color: #000000;
+            color: #F5F5F7;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior: none;
+            user-select: none;
+        }
+        .surface-card {
+            background-color: #0D0D0F;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .surface-elevated {
+            background-color: #151519;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .btn-press {
+            transition: transform 0.07s ease, background-color 0.12s ease, border-color 0.12s ease;
+        }
+        .btn-press:active {
+            transform: scale(0.94);
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+    </style>
+</head>
+<body class="h-[100dvh] w-screen overflow-hidden flex flex-col px-2.5 sm:px-4 py-2 sm:py-3 selection:bg-[#D4AF37]/30 selection:text-white">
+
+    <!-- ==================== 1. 極簡單行頂部工具列 (約 48px~54px) ==================== -->
+    <header class="shrink-0 flex items-center justify-between gap-2 mb-2">
+        <!-- 左側：雙軌金額切換膠囊（細項總計 vs 獨立總會費） -->
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 overflow-x-auto no-scrollbar">
+            <!-- 膠囊 A：細項總計（點擊切換細項或展開分區管理） -->
+            <button onclick="handleSubFundsCapsuleClick()" id="capsule-subfunds" class="btn-press shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-2 transition">
+                <div class="text-left leading-tight">
+                    <div class="text-[10px] sm:text-[11px] font-semibold opacity-75 flex items-center gap-1">
+                        <span>細項總計</span>
+                        <span class="opacity-60">▾</span>
+                    </div>
+                    <div class="text-xs sm:text-sm font-black tabular-nums">$<span id="subfunds-total">0</span></div>
+                </div>
+            </button>
+
+            <!-- 膠囊 B：總會費（獨立專區，不納入細項） -->
+            <button onclick="selectDuesAccount()" id="capsule-dues" class="btn-press shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-2 transition">
+                <div class="text-left leading-tight">
+                    <div class="text-[10px] sm:text-[11px] font-semibold text-[#D4AF37] flex items-center gap-1">
+                        <span>總會費</span>
+                        <span class="text-[9px] px-1 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/30">獨立</span>
+                    </div>
+                    <div class="text-xs sm:text-sm font-black text-[#D4AF37] tabular-nums">$<span id="dues-total">0</span></div>
+                </div>
+            </button>
+        </div>
+
+        <!-- 右側：精簡功能按鈕列 -->
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <button onclick="openChangeModal()" class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#F5F5F7]" title="收款與智慧找零計算機">
+                找零計算
+            </button>
+            <button onclick="copyReportToClipboard()" class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#D4AF37] border-[#D4AF37]/30" title="一鍵複製 LINE 報表">
+                複製報表
+            </button>
+            <button onclick="openMoreModal()" class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-bold text-[#8E8E93] hover:text-white" title="更多設定（$2000顯示 / 細項總覽 / 異動紀錄）">
+                •••
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== 2. 緊湊分區選擇與當前項目狀態條 ==================== -->
+    <section class="shrink-0 flex items-center justify-between gap-2 mb-2 px-0.5">
+        <!-- 左側：當前可點擊切換的細項標籤列（各自獨立顯示名稱與小計） -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0" id="quick-tabs-bar">
+            <!-- JS 動態生成細項標籤 + 新增鈕 -->
+        </div>
+
+        <!-- 右側：當前選中細項的獨立小計與管理鈕 -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button id="edit-subfund-btn" onclick="openSubFundsManagerModal()" class="text-[11px] text-[#8E8E93] hover:text-white px-1.5 py-1 rounded hover:bg-white/5 transition" title="管理細項分區">
+                管理
+            </button>
+            <div class="text-right flex items-baseline gap-1.5">
+                <span id="active-account-name-tag" class="text-[11px] font-semibold text-[#8E8E93] truncate max-w-[76px] sm:max-w-[120px]">校慶周邊款項</span>
+                <span id="active-account-total" class="text-base sm:text-lg font-black text-[#F5F5F7] tabular-nums">$0</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 3. 單屏免捲動雙層點鈔網格（永遠上排鈔票、下排硬幣） ==================== -->
+    <main class="flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2.5">
+        <!-- 上層：紙鈔區（預設 4 張；開啟 $2000 時自動擴展為 5 張，維持全在上方） -->
+        <div id="bills-grid" class="flex-1 min-h-0 grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2.5">
+            <!-- JS 動態生成紙鈔卡片 -->
+        </div>
+
+        <!-- 下層：硬幣區（固定 4 枚：$50 / $10 / $5 / $1，永遠在下方） -->
+        <div id="coins-grid" class="flex-1 min-h-0 grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2.5">
+            <!-- JS 動態生成硬幣卡片 -->
+        </div>
+    </main>
+
+    <!-- ==================== 彈窗區 (Modals，不佔用主畫面高度) ==================== -->
+
+    <!-- 彈窗 1：細項分區管理（新增 / 改名 / 刪除 / 合併總覽） -->
+    <div id="subfunds-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div class="surface-card w-full max-w-md rounded-2xl p-4 sm:p-5 border border-white/15 max-h-[88dvh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/10 shrink-0">
+                <div>
+                    <h3 class="text-base font-bold text-white">細項分區管理</h3>
+                    <p class="text-xs text-[#8E8E93]">所有細項自動加總為「細項總計」（不含總會費）</p>
+                </div>
+                <button onclick="closeModal('subfunds-modal')" class="p-1.5 rounded-lg bg-white/5 text-[#8E8E93] hover:text-white">✕</button>
+            </div>
+
+            <div id="subfunds-manager-list" class="space-y-2 overflow-y-auto pr-1 mb-4 flex-1">
+                <!-- JS 動態生成 -->
+            </div>
+
+            <div class="flex gap-2 shrink-0">
+                <button onclick="openAddSubFundModal()" class="btn-press flex-1 py-2.5 rounded-xl bg-[#F5F5F7] text-black font-bold text-xs sm:text-sm">
+                    + 新增細項分區
+                </button>
+                <button onclick="openConsolidateModal()" class="btn-press flex-1 py-2.5 rounded-xl surface-elevated hover:bg-white/10 text-white font-semibold text-xs sm:text-sm">
+                    細項張數總覽
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈窗 2：收款與智慧找零計算機 -->
+    <div id="change-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-3 sm:p-4">
+        <div class="surface-card w-full max-w-lg rounded-2xl p-4 sm:p-5 max-h-[92dvh] overflow-y-auto border border-white/15">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
+                <div>
+                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        收款找零計算機
+                        <span id="change-modal-badge" class="text-xs font-medium px-2 py-0.5 rounded bg-white/10 text-[#D4AF37]">校慶周邊款項</span>
+                    </h3>
+                    <p class="text-[11px] text-[#8E8E93] mt-0.5">依目前分區現有零錢，自動計算最佳找零組合</p>
+                </div>
+                <button onclick="closeModal('change-modal')" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[#8E8E93] hover:text-white">✕</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 mb-3">
+                <div class="bg-black p-2.5 rounded-xl border border-white/10">
+                    <label class="block text-[11px] text-[#8E8E93] mb-0.5">應收金額 ($)</label>
+                    <input type="number" id="due-amount-input" inputmode="numeric" placeholder="0" oninput="recalculateChange()" class="w-full bg-transparent text-xl sm:text-2xl font-extrabold text-white focus:outline-none tabular-nums">
+                </div>
+                <div class="bg-black p-2.5 rounded-xl border border-[#D4AF37]/40">
+                    <div class="flex items-center justify-between mb-0.5">
+                        <label class="text-[11px] text-[#D4AF37]">實付金額 ($)</label>
+                        <button onclick="resetPaidBreakdown()" class="text-[11px] text-[#8E8E93] hover:text-white underline">清空</button>
+                    </div>
+                    <input type="number" id="paid-amount-input" inputmode="numeric" placeholder="0" oninput="onManualPaidInput()" class="w-full bg-transparent text-xl sm:text-2xl font-extrabold text-[#D4AF37] focus:outline-none tabular-nums">
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <div class="flex items-center justify-between text-[11px] text-[#8E8E93] mb-1">
+                    <span>點選客人交付的鈔票／硬幣：</span>
+                    <span id="paid-breakdown-text" class="text-[#D4AF37] font-medium"></span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5" id="quick-pay-buttons"></div>
+            </div>
+
+            <div class="rounded-xl bg-black border border-white/10 p-3 mb-3">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs text-[#8E8E93]">應找零金額</span>
+                    <span id="change-due-display" class="text-xl font-extrabold text-white tabular-nums">$0</span>
+                </div>
+                <div id="change-suggestion-box" class="text-xs text-[#8E8E93] pt-2 border-t border-white/10">
+                    請輸入應收金額與實付金額...
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="closeModal('change-modal')" class="btn-press flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs sm:text-sm font-semibold text-[#8E8E93]">取消</button>
+                <button id="confirm-trade-btn" onclick="executeTrade()" disabled class="btn-press flex-[2] py-2.5 rounded-xl bg-[#F5F5F7] disabled:bg-white/5 disabled:text-white/25 text-black font-bold text-xs sm:text-sm transition">
+                    確認收款並更新庫存
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈窗 3：更多功能 ($2000 切換 / 細項張數總覽 / 分區異動紀錄 / 清空當前或全部) -->
+    <div id="more-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div class="surface-card w-full max-w-sm rounded-2xl p-4 sm:p-5 border border-white/15">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
+                <h3 class="text-base font-bold text-white">工具與設定</h3>
+                <button onclick="closeModal('more-modal')" class="p-1.5 rounded-lg bg-white/5 text-[#8E8E93] hover:text-white">✕</button>
+            </div>
+            <div class="space-y-2 mb-4">
+                <button onclick="toggle2000Bill(); closeModal('more-modal');" class="w-full py-2.5 px-3.5 rounded-xl surface-elevated hover:bg-white/10 text-left text-sm font-semibold text-white flex items-center justify-between">
+                    <span>顯示 $2000 紙鈔（上排擴展為 5 張）</span>
+                    <span id="modal-2000-status" class="text-xs px-2 py-0.5 rounded bg-white/10 text-[#D4AF37]">關閉</span>
+                </button>
+                <button onclick="closeModal('more-modal'); openConsolidateModal();" class="w-full py-2.5 px-3.5 rounded-xl surface-elevated hover:bg-white/10 text-left text-sm font-semibold text-white flex items-center justify-between">
+                    <span>細項合併張數總覽（不含總會費）</span>
+                    <span class="text-xs text-[#8E8E93]">→</span>
+                </button>
+                <button onclick="closeModal('more-modal'); openLogsModal();" class="w-full py-2.5 px-3.5 rounded-xl surface-elevated hover:bg-white/10 text-left text-sm font-semibold text-white flex items-center justify-between">
+                    <span>檢視各細項獨立異動紀錄</span>
+                    <span class="text-xs text-[#8E8E93]" id="modal-logs-count">0 筆</span>
+                </button>
+                <button onclick="closeModal('more-modal'); resetCurrentAccountConfirm();" class="w-full py-2.5 px-3.5 rounded-xl surface-elevated hover:bg-white/10 text-left text-sm font-semibold text-[#F5F5F7] flex items-center justify-between">
+                    <span>僅歸零目前「<span id="modal-current-acc-name">校慶周邊款項</span>」</span>
+                    <span class="text-xs text-[#8E8E93]">單區歸零</span>
+                </button>
+                <button onclick="closeModal('more-modal'); resetAllDataConfirm();" class="w-full py-2.5 px-3.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-left text-sm font-semibold text-rose-400 flex items-center justify-between">
+                    <span>全部帳目歸零</span>
+                    <span class="text-xs">全部重置</span>
+                </button>
+            </div>
+            <button onclick="closeModal('more-modal')" class="w-full py-2 rounded-xl bg-white/5 text-xs text-[#8E8E93]">關閉</button>
+        </div>
+    </div>
+
+    <!-- 彈窗 5：細項合併點鈔總覽（不含總會費） -->
+    <div id="consolidate-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div class="surface-card w-full max-w-md rounded-2xl p-4 sm:p-5 max-h-[85dvh] overflow-y-auto border border-white/15">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
+                <div>
+                    <h3 class="text-base font-bold text-white">細項合併張數總覽</h3>
+                    <p class="text-xs text-[#8E8E93]">僅加總所有「細項」分區（不含獨立計算之總會費）</p>
+                </div>
+                <button onclick="closeModal('consolidate-modal')" class="p-1.5 rounded-lg bg-white/5 text-[#8E8E93] hover:text-white">✕</button>
+            </div>
+            <div id="consolidate-list" class="divide-y divide-white/10 mb-4"></div>
+    <!-- 彈窗 5：各細項獨立異動紀錄（可按細項篩選檢視） -->
+    <div id="logs-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div class="surface-card w-full max-w-md rounded-2xl p-4 sm:p-5 max-h-[85dvh] flex flex-col border border-white/15">
+            <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-white/10 shrink-0">
+                <h3 class="text-base font-bold text-white">各細項獨立紀錄</h3>
+                <div class="flex items-center gap-2">
+                    <button onclick="clearLogsNow()" class="text-xs text-rose-400 hover:underline">清空紀錄</button>
+                    <button onclick="closeModal('logs-modal')" class="p-1.5 rounded-lg bg-white/5 text-[#8E8E93] hover:text-white">✕</button>
+                </div>
+            </div>
+            <!-- 分區篩選標籤列：確保每個細項的記錄都能單獨分開檢視 -->
+            <div id="logs-filter-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-2 shrink-0">
+                <!-- JS 動態生成篩選按鈕 -->
+            </div>
+            <div id="activity-logs-list" class="space-y-1.5 overflow-y-auto pr-1 flex-1 mb-3"></div>
+            <button onclick="closeModal('logs-modal')" class="w-full py-2 rounded-xl bg-white/10 text-sm font-semibold text-white shrink-0">關閉</button>
+        </div>
+    </div>
+
+    <!-- 彈窗 7：通用輸入與確認彈窗 -->
+    <div id="generic-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div class="surface-card w-full max-w-sm rounded-2xl p-4 sm:p-5 border border-white/15">
+            <h3 id="generic-modal-title" class="text-base font-bold text-white mb-1.5">標題</h3>
+            <p id="generic-modal-desc" class="text-xs text-[#8E8E93] mb-4"></p>
+            <div id="generic-modal-input-wrap" class="mb-4 hidden">
+                <input type="text" id="generic-modal-input" class="w-full bg-black border border-white/20 rounded-xl px-3.5 py-2.5 text-base text-white focus:outline-none focus:border-[#D4AF37]">
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeModal('generic-modal')" class="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-sm font-medium text-[#8E8E93]">取消</button>
+                <button id="generic-modal-confirm" class="flex-1 py-2.5 rounded-xl bg-[#F5F5F7] text-black font-bold text-sm">確認</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 極簡 Toast 提示 -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-all duration-250 transform -translate-y-2">
+        <div class="px-4 py-2 rounded-xl bg-[#1C1C22] border border-white/15 text-xs font-semibold text-white shadow-2xl">
+            <span id="toast-msg">已儲存</span>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 1. 中華民國新台幣完整向量圖示定義 ====================
+        const DENOMINATIONS = [
+            { value: 2000, type: 'bill', name: '貳仟圓', tint: '#6D28D9', darkTint: '#2E1065', optional: true },
+            { value: 1000, type: 'bill', name: '壹仟圓', tint: '#2563EB', darkTint: '#172554', optional: false },
+            { value: 500,  type: 'bill', name: '伍佰圓', tint: '#92400E', darkTint: '#271105', optional: false },
+            { value: 200,  type: 'bill', name: '貳佰圓', tint: '#15803D', darkTint: '#052E16', optional: false },
+            { value: 100,  type: 'bill', name: '壹佰圓', tint: '#B91C1C', darkTint: '#3B0707', optional: false },
+            { value: 50,   type: 'coin', name: '伍拾圓', style: 'bimetallic', optional: false },
+            { value: 10,   type: 'coin', name: '拾圓',   style: 'silver-lg',  optional: false },
+            { value: 5,    type: 'coin', name: '伍圓',   style: 'silver-sm',  optional: false },
+            { value: 1,    type: 'coin', name: '壹圓',   style: 'bronze',     optional: false }
+        ];
+
+        // 緊湊版高清晰度中華民國新台幣 SVG（保證每張卡片皆完整顯示且不破版）
+        function getCompactCurrencySVG(item) {
+            if (item.type === 'bill') {
+                const uid = `b-grad-${item.value}`;
+                let landmark = '';
+                if (item.value === 1000) {
+                    landmark = `<path d="M10 38 L20 20 L27 30 L33 22 L42 38 Z" fill="rgba(255,255,255,0.26)"/>`;
+                } else if (item.value === 500) {
+                    landmark = `<path d="M11 38 L18 22 L29 22 L36 38 Z" fill="rgba(255,255,255,0.26)"/>`;
+                } else if (item.value === 200) {
+                    landmark = `<rect x="14" y="28" width="22" height="10" fill="rgba(255,255,255,0.22)"/><rect x="22" y="20" width="6" height="8" fill="rgba(255,255,255,0.3)"/>`;
+                } else if (item.value === 100) {
+                    landmark = `<polygon points="25,18 13,26 37,26" fill="rgba(255,255,255,0.32)"/><polygon points="25,25 10,33 40,33" fill="rgba(255,255,255,0.24)"/>`;
+                } else {
+                    landmark = `<path d="M12 30 Q25 18 38 30 Q25 38 12 30 Z" fill="rgba(255,255,255,0.26)"/>`;
+                }
+
+                return `
+                <svg viewBox="0 0 92 44" class="w-16 sm:w-20 h-8 sm:h-9 rounded-md overflow-hidden shrink-0 block shadow-sm">
+                    <defs>
+                        <linearGradient id="${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="${item.tint}" stop-opacity="0.85"/>
+                            <stop offset="100%" stop-color="${item.darkTint}" stop-opacity="0.98"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="92" height="44" rx="5" fill="url(#${uid})"/>
+                    <rect x="2.5" y="2.5" width="87" height="39" rx="3.5" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="0.8"/>
+                    <line x1="58" y1="3" x2="58" y2="41" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" stroke-dasharray="3.5 2"/>
+                    ${landmark}
+                    <text x="6" y="12" fill="#FFFFFF" font-size="7.5" font-weight="800" font-family="Inter, sans-serif">${item.value}</text>
+                    <text x="46" y="10.5" text-anchor="middle" fill="rgba(255,255,255,0.8)" font-size="5" font-weight="700" letter-spacing="0.8">中華民國</text>
+                    <text x="86" y="36" text-anchor="end" fill="#FFFFFF" font-size="14" font-weight="900" font-family="Inter, sans-serif">${item.value}</text>
+                </svg>`;
+            } else {
+                const uid = `c-grad-${item.value}`;
+                let stops = '';
+                let innerDisc = '';
+                let textColor = '#18181B';
+
+                if (item.style === 'bimetallic') {
+                    stops = `<stop offset="0%" stop-color="#F3D06B"/><stop offset="70%" stop-color="#C59B27"/><stop offset="100%" stop-color="#85640E"/>`;
+                    innerDisc = `<circle cx="22" cy="22" r="13.5" fill="#CBD5E1" stroke="rgba(0,0,0,0.22)" stroke-width="0.8"/>`;
+                } else if (item.style === 'silver-lg' || item.style === 'silver-sm') {
+                    stops = `<stop offset="0%" stop-color="#F4F4F5"/><stop offset="65%" stop-color="#A1A1AA"/><stop offset="100%" stop-color="#52525B"/>`;
+                } else {
+                    stops = `<stop offset="0%" stop-color="#E59A59"/><stop offset="65%" stop-color="#B45309"/><stop offset="100%" stop-color="#6B2D06"/>`;
+                    textColor = '#FFFFFF';
+                }
+
+                return `
+                <svg viewBox="0 0 44 44" class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 block">
+                    <defs>
+                        <radialGradient id="${uid}" cx="35%" cy="30%" r="70%">
+                            ${stops}
+                        </radialGradient>
+                    </defs>
+                    <circle cx="22" cy="22" r="20.5" fill="url(#${uid})" stroke="rgba(255,255,255,0.35)" stroke-width="1"/>
+                    <circle cx="22" cy="22" r="17.5" fill="none" stroke="rgba(0,0,0,0.24)" stroke-width="0.8" stroke-dasharray="1.8 1.4"/>
+                    ${innerDisc}
+                    <text x="22" y="27.5" text-anchor="middle" fill="${textColor}" font-size="14.5" font-weight="900" font-family="Inter, sans-serif">${item.value}</text>
+                </svg>`;
+            }
+        }
+
+        // ==================== 2. 狀態與儲存（細項 vs 獨立總會費） ====================
+        const STORAGE_KEY = 'twd_treasurer_minimal_v2';
+        const DUES_ID = 'special-club-dues';
+
+        function createEmptyCounts() {
+            const obj = {};
+            DENOMINATIONS.forEach(d => obj[d.value] = 0);
+            return obj;
+        }
+
+        const DEFAULT_STATE = {
+            activeAccountId: 'sub-anniversary',
+            lastSubFundId: 'sub-anniversary',
+            show2000: false,
+            subFunds: [
+                { id: 'sub-anniversary', name: '校慶周邊款項', counts: createEmptyCounts() },
+                { id: 'sub-general',     name: '一般總務公費', counts: createEmptyCounts() }
+            ],
+            clubDues: {
+                id: DUES_ID,
+                name: '總會費',
+                counts: createEmptyCounts()
+            },
+            logs: []
+        };
+
+        let appState = loadState();
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed.subFunds) || parsed.subFunds.length === 0) {
+                    parsed.subFunds = JSON.parse(JSON.stringify(DEFAULT_STATE.subFunds));
+                }
+                parsed.subFunds.forEach(sf => {
+                    DENOMINATIONS.forEach(d => {
+                        if (typeof sf.counts[d.value] !== 'number') sf.counts[d.value] = 0;
+                    });
+                });
+                if (!parsed.clubDues || !parsed.clubDues.counts) {
+                    parsed.clubDues = JSON.parse(JSON.stringify(DEFAULT_STATE.clubDues));
+                } else {
+                    DENOMINATIONS.forEach(d => {
+                        if (typeof parsed.clubDues.counts[d.value] !== 'number') parsed.clubDues.counts[d.value] = 0;
+                    });
+                }
+                if (typeof parsed.show2000 !== 'boolean') parsed.show2000 = false;
+                if (!Array.isArray(parsed.logs)) parsed.logs = [];
+                return parsed;
+            } catch (e) {
+                return JSON.parse(JSON.stringify(DEFAULT_STATE));
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('儲存失敗', e);
+            }
+        }
+
+        function isDuesSelected() {
+            return appState.activeAccountId === DUES_ID;
+        }
+
+        function getActiveAccount() {
+            if (isDuesSelected()) return appState.clubDues;
+            return appState.subFunds.find(s => s.id === appState.activeAccountId) || appState.subFunds[0];
+        }
+
+        function getAllAccountsList() {
+            return [...appState.subFunds, appState.clubDues];
+        }
+
+        // ==================== 3. 金額計算（嚴格分離細項與總會費） ====================
+        function calcAccountTotals(account) {
+            let bills = 0;
+            let coins = 0;
+            DENOMINATIONS.forEach(d => {
+                const sub = (account.counts[d.value] || 0) * d.value;
+                if (d.type === 'bill') bills += sub;
+                else coins += sub;
+            });
+            return { bills, coins, total: bills + coins };
+        }
+
+        function calcSubFundsOnlyTotals() {
+            let bills = 0;
+            let coins = 0;
+            appState.subFunds.forEach(sf => {
+                const t = calcAccountTotals(sf);
+                bills += t.bills;
+                coins += t.coins;
+            });
+            return { bills, coins, total: bills + coins };
+        }
+
+        function formatNum(n) {
+            return Number(n || 0).toLocaleString('zh-TW');
+        }
+
+        // ==================== 4. 單屏免捲動核心渲染 ====================
+        function renderAll() {
+            renderTopHeader();
+            renderQuickTabsBar();
+            renderDenominationsGrid();
+        }
+
+        function renderTopHeader() {
+            const subTotals = calcSubFundsOnlyTotals();
+            const duesTotals = calcAccountTotals(appState.clubDues);
+
+            document.getElementById('subfunds-total').textContent = formatNum(subTotals.total);
+            document.getElementById('dues-total').textContent = formatNum(duesTotals.total);
+
+            const capSub = document.getElementById('capsule-subfunds');
+            const capDues = document.getElementById('capsule-dues');
+
+            if (!isDuesSelected()) {
+                capSub.className = 'btn-press shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#F5F5F7] text-black flex items-center gap-2 transition';
+                capDues.className = 'btn-press shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl surface-elevated border-[#D4AF37]/35 hover:border-[#D4AF37]/70 flex items-center gap-2 transition';
+            } else {
+                capSub.className = 'btn-press shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl surface-elevated hover:bg-white/10 text-[#8E8E93] hover:text-white flex items-center gap-2 transition';
+                capDues.className = 'btn-press shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#1C180D] border border-[#D4AF37] flex items-center gap-2 transition';
+            }
+        }
+
+        function handleSubFundsCapsuleClick() {
+            if (isDuesSelected()) {
+                switchToLastSubFund();
+            } else {
+                openSubFundsManagerModal();
+            }
+        }
+
+        function renderQuickTabsBar() {
+            const bar = document.getElementById('quick-tabs-bar');
+            const activeAcc = getActiveAccount();
+            bar.innerHTML = '';
+
+            if (isDuesSelected()) {
+                // 目前處於獨立的「總會費」模式
+                bar.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-1 rounded-lg bg-[#D4AF37] text-black text-xs font-extrabold">總會費專區</span>
+                        <span class="text-[11px] text-[#8E8E93] truncate">獨立計算 · 不納入細項總計</span>
+                    </div>
+                `;
+                document.getElementById('edit-subfund-btn').style.display = 'none';
+                document.getElementById('active-account-name-tag').textContent = '總會費';
+                document.getElementById('active-account-name-tag').className = 'text-[11px] font-semibold text-[#D4AF37] truncate max-w-[76px] sm:max-w-[120px]';
+                document.getElementById('active-account-total').className = 'text-base sm:text-lg font-black text-[#D4AF37] tabular-nums';
+            } else {
+                // 細項模式：顯示所有細項分頁標籤（每個細項各自獨立顯示名稱與小計）+ 快速新增按鈕
+                appState.subFunds.forEach(sf => {
+                    const active = appState.activeAccountId === sf.id;
+                    const t = calcAccountTotals(sf);
+                    const btn = document.createElement('button');
+                    btn.onclick = () => {
+                        appState.activeAccountId = sf.id;
+                        appState.lastSubFundId = sf.id;
+                        saveState();
+                        renderAll();
+                    };
+                    btn.className = active
+                        ? 'btn-press shrink-0 px-2.5 py-1 rounded-lg bg-white/15 text-white border border-white/25 font-bold text-xs flex items-center gap-1.5'
+                        : 'btn-press shrink-0 px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/10 text-[#8E8E93] hover:text-white font-medium text-xs flex items-center gap-1.5';
+                    btn.innerHTML = `
+                        <span class="truncate max-w-[96px] sm:max-w-[140px]">${escapeHtml(sf.name)}</span>
+                        <span class="text-[11px] tabular-nums ${active ? 'text-[#F5F5F7]' : 'text-[#8E8E93]'}">$${formatNum(t.total)}</span>
+                    `;
+                    bar.appendChild(btn);
+                });
+
+                const addBtn = document.createElement('button');
+                addBtn.onclick = () => openAddSubFundModal();
+                addBtn.className = 'btn-press shrink-0 px-2 py-1 rounded-lg bg-white/[0.04] hover:bg-white/10 text-[#8E8E93] hover:text-white text-xs font-bold';
+                addBtn.title = '新增細項分區';
+                addBtn.textContent = '+';
+                bar.appendChild(addBtn);
+
+                document.getElementById('edit-subfund-btn').style.display = 'inline-block';
+                document.getElementById('active-account-name-tag').textContent = activeAcc.name;
+                document.getElementById('active-account-name-tag').className = 'text-[11px] font-semibold text-[#8E8E93] truncate max-w-[76px] sm:max-w-[120px]';
+                document.getElementById('active-account-total').className = 'text-base sm:text-lg font-black text-[#F5F5F7] tabular-nums';
+            }
+
+            const accTotals = calcAccountTotals(activeAcc);
+            document.getElementById('active-account-total').textContent = `$${formatNum(accTotals.total)}`;
+        }
+
+        function createDenominationCard(denom, count, isDues) {
+            const subtotal = count * denom.value;
+            const isBill = denom.type === 'bill';
+            const borderClass = count > 0
+                ? (isDues ? 'border-[#D4AF37]/45' : 'border-white/20')
+                : 'border-white/[0.07]';
+
+            const card = document.createElement('div');
+            card.className = `h-full min-h-0 rounded-xl sm:rounded-2xl bg-[#0D0D0F] border ${borderClass} p-1.5 sm:p-2.5 flex flex-col justify-between transition`;
+
+            card.innerHTML = `
+                <!-- 上半部：緊湊單行資訊列（左：圖示與面額 / 右：可點擊直接輸入張數按鈕） -->
+                <div class="flex items-center justify-between gap-1 min-h-0">
+                    <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                        ${getCompactCurrencySVG(denom)}
+                        <div class="min-w-0 leading-tight">
+                            <div class="text-xs sm:text-base font-black text-[#F5F5F7] tabular-nums">$${denom.value}</div>
+                            <div class="text-[10px] sm:text-xs text-[#8E8E93] tabular-nums truncate">
+                                $${formatNum(subtotal)}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 可點擊直接輸入張數的數字按鈕 -->
+                    <button onclick="openDirectCountModal(${denom.value})" class="btn-press px-2 sm:px-2.5 py-1 rounded-lg bg-[#151519] hover:bg-white/10 border border-white/10 text-right shrink-0" title="點擊直接輸入數量">
+                        <span class="text-sm sm:text-lg font-black ${count > 0 ? (isDues ? 'text-[#D4AF37]' : 'text-white') : 'text-[#8E8E93]'} tabular-nums leading-none">${count}</span>
+                        <span class="text-[10px] text-[#8E8E93] ml-0.5">${isBill ? '張' : '枚'}</span>
+                    </button>
+                </div>
+
+                <!-- 下半部：緊湊等寬 6 鍵快捷列 (-10 / -5 / -1 / +1 / +5 / +10) -->
+                <div class="grid grid-cols-6 gap-0.5 sm:gap-1 pt-1">
+                    <button onclick="adjustCount(${denom.value}, -10)" ${count === 0 ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.04] hover:bg-white/10 disabled:opacity-25 text-[10px] sm:text-xs font-bold text-[#8E8E93] hover:text-white tabular-nums">-10</button>
+                    <button onclick="adjustCount(${denom.value}, -5)"  ${count === 0 ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.04] hover:bg-white/10 disabled:opacity-25 text-[10px] sm:text-xs font-bold text-[#8E8E93] hover:text-white tabular-nums">-5</button>
+                    <button onclick="adjustCount(${denom.value}, -1)"  ${count === 0 ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.07] hover:bg-white/15 disabled:opacity-25 text-xs sm:text-sm font-extrabold text-[#F5F5F7] tabular-nums">-1</button>
+                    <button onclick="adjustCount(${denom.value}, 1)"   class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg ${isDues ? 'bg-[#D4AF37]/20 hover:bg-[#D4AF37]/30 text-[#D4AF37]' : 'bg-white/[0.14] hover:bg-white/25 text-white'} text-xs sm:text-sm font-extrabold tabular-nums">+1</button>
+                    <button onclick="adjustCount(${denom.value}, 5)"   class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.07] hover:bg-white/15 text-[10px] sm:text-xs font-bold text-[#F5F5F7] tabular-nums">+5</button>
+                    <button onclick="adjustCount(${denom.value}, 10)"  class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.07] hover:bg-white/15 text-[10px] sm:text-xs font-bold text-[#F5F5F7] tabular-nums">+10</button>
+                </div>
+            `;
+            return card;
+        }
+
+        function renderDenominationsGrid() {
+            const billsGrid = document.getElementById('bills-grid');
+            const coinsGrid = document.getElementById('coins-grid');
+            const acc = getActiveAccount();
+            const isDues = isDuesSelected();
+
+            const has2000 = (acc.counts[2000] || 0) > 0;
+            const show2000 = appState.show2000 || has2000;
+
+            const billDenoms = DENOMINATIONS.filter(d => d.type === 'bill' && (d.value !== 2000 || show2000));
+            const coinDenoms = DENOMINATIONS.filter(d => d.type === 'coin');
+
+            // 永遠維持「上排全紙鈔、下排全硬幣」，且在單屏高度內不捲動
+            if (show2000) {
+                // 5 張紙鈔在上方（小螢幕 3+2 雙排、大螢幕 5 欄單排）
+                billsGrid.className = 'flex-[1.15] min-h-0 grid grid-cols-3 lg:grid-cols-5 gap-1.5 sm:gap-2.5';
+                coinsGrid.className = 'flex-1 min-h-0 grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2.5';
+            } else {
+                // 4 張紙鈔在上方、4 枚硬幣在下方
+                billsGrid.className = 'flex-1 min-h-0 grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2.5';
+                coinsGrid.className = 'flex-1 min-h-0 grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2.5';
+            }
+
+            billsGrid.innerHTML = '';
+            billDenoms.forEach(denom => {
+                billsGrid.appendChild(createDenominationCard(denom, acc.counts[denom.value] || 0, isDues));
+            });
+
+            coinsGrid.innerHTML = '';
+            coinDenoms.forEach(denom => {
+                coinsGrid.appendChild(createDenominationCard(denom, acc.counts[denom.value] || 0, isDues));
+            });
+        }
+        // ==================== 5. 點鈔增減邏輯（每個細項各自獨立紀錄） ====================
+        function adjustCount(denomValue, delta) {
+            const acc = getActiveAccount();
+            const current = acc.counts[denomValue] || 0;
+            const next = Math.max(0, current + delta);
+            const actualDelta = next - current;
+            if (actualDelta === 0) return;
+
+            acc.counts[denomValue] = next;
+            const unit = denomValue >= 100 ? '張' : '枚';
+            const desc = actualDelta > 0
+                ? `放入 $${denomValue} × ${actualDelta}${unit}`
+                : `取出 $${denomValue} × ${Math.abs(actualDelta)}${unit}`;
+            addLog(acc.id, acc.name, desc, actualDelta * denomValue);
+            saveState();
+            renderAll();
+        }
+
+        function addLog(accountId, accountName, desc, diff) {
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            appState.logs.unshift({ time: timeStr, accountId, accountName, desc, diff });
+            if (appState.logs.length > 100) appState.logs.pop();
+        }
+
+        function switchToLastSubFund() {
+            const target = appState.subFunds.find(s => s.id === appState.lastSubFundId) || appState.subFunds[0];
+            appState.activeAccountId = target.id;
+            saveState();
+            renderAll();
+        }
+
+        function toggle2000Bill() {
+            appState.show2000 = !appState.show2000;
+            saveState();
+            renderAll();
+        }
+
+        // ==================== 5. 點鈔增減邏輯 ====================
+        function adjustCount(denomValue, delta) {
+            const acc = getActiveAccount();
+            const current = acc.counts[denomValue] || 0;
+            const next = Math.max(0, current + delta);
+            const actualDelta = next - current;
+            if (actualDelta === 0) return;
+
+            acc.counts[denomValue] = next;
+            const unit = denomValue >= 100 ? '張' : '枚';
+            const desc = actualDelta > 0
+                ? `放入 $${denomValue} × ${actualDelta}${unit}`
+                : `取出 $${denomValue} × ${Math.abs(actualDelta)}${unit}`;
+            addLog(acc.name, desc, actualDelta * denomValue);
+            saveState();
+            renderAll();
+        }
+
+        function addLog(accountName, desc, diff) {
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            appState.logs.unshift({ time: timeStr, accountName, desc, diff });
+            if (appState.logs.length > 60) appState.logs.pop();
+        }
+
+        // ==================== 6. 細項分區管理彈窗 ====================
+        function openSubFundsManagerModal() {
+            renderSubFundsManagerList();
+            openModal('subfunds-modal');
+        }
+
+        function renderSubFundsManagerList() {
+            const listEl = document.getElementById('subfunds-manager-list');
+            listEl.innerHTML = appState.subFunds.map(sf => {
+                const t = calcAccountTotals(sf);
+                const isCurrent = appState.activeAccountId === sf.id;
+                return `
+                    <div class="p-3 rounded-xl bg-black border ${isCurrent ? 'border-white/30' : 'border-white/10'} flex items-center justify-between gap-2">
+                        <div onclick="appState.activeAccountId='${sf.id}'; appState.lastSubFundId='${sf.id}'; saveState(); renderAll(); closeModal('subfunds-modal');" class="cursor-pointer min-w-0 flex-1">
+                            <div class="text-sm font-bold text-white flex items-center gap-1.5">
+                                <span class="truncate">${escapeHtml(sf.name)}</span>
+                                ${isCurrent ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-white/15 text-white shrink-0">目前</span>' : ''}
+                            </div>
+                            <div class="text-xs text-[#8E8E93] tabular-nums mt-0.5">NT$ ${formatNum(t.total)}</div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="openRenameSubFundById('${sf.id}')" class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-[#8E8E93] hover:text-white">改名</button>
+                            ${appState.subFunds.length > 1 ? `<button onclick="openDeleteSubFundById('${sf.id}')" class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-rose-500/20 text-xs text-rose-400">刪除</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openRenameSubFundById(id) {
+            const sf = appState.subFunds.find(s => s.id === id);
+            if (!sf) return;
+            showGenericModal({
+                title: '重新命名細項',
+                desc: `修改「${sf.name}」的名稱：`,
+                showInput: true,
+                inputValue: sf.name,
+                confirmText: '儲存',
+                onConfirm: (val) => {
+                    const name = val.trim();
+                    if (!name) return showToast('名稱不能為空');
+                    sf.name = name;
+                    saveState();
+                    renderAll();
+                    renderSubFundsManagerList();
+                    closeModal('generic-modal');
+                    showToast('已更新名稱');
+                }
+            });
+        }
+
+        function openDeleteSubFundById(id) {
+            if (appState.subFunds.length <= 1) return;
+            const sf = appState.subFunds.find(s => s.id === id);
+            if (!sf) return;
+            const t = calcAccountTotals(sf);
+            showGenericModal({
+                title: `刪除「${sf.name}」？`,
+                desc: `此細項目前有 NT$ ${formatNum(t.total)}，刪除後無法復原。`,
+                confirmText: '確認刪除',
+                confirmClass: 'bg-rose-500 text-white',
+                onConfirm: () => {
+                    appState.subFunds = appState.subFunds.filter(s => s.id !== sf.id);
+                    if (appState.activeAccountId === sf.id) {
+                        appState.activeAccountId = appState.subFunds[0].id;
+                    }
+                    appState.lastSubFundId = appState.subFunds[0].id;
+                    saveState();
+                    renderAll();
+                    renderSubFundsManagerList();
+                    closeModal('generic-modal');
+                    showToast(`已刪除「${sf.name}」`);
+                }
+            });
+        }
+
+        // ==================== 7. 收款與智慧庫存找零計算機 ====================
+        let paidBreakdown = {};
+        let currentTradePlan = null;
+
+        function openChangeModal() {
+            const acc = getActiveAccount();
+            document.getElementById('change-modal-badge').textContent = acc.name;
+            document.getElementById('due-amount-input').value = '';
+            document.getElementById('paid-amount-input').value = '';
+            paidBreakdown = {};
+            renderQuickPayButtons();
+            recalculateChange();
+            openModal('change-modal');
+        }
+
+        function renderQuickPayButtons() {
+            const container = document.getElementById('quick-pay-buttons');
+            const visibleDenoms = DENOMINATIONS.filter(d => d.value !== 2000 || appState.show2000);
+            container.innerHTML = visibleDenoms.map(d => `
+                <button onclick="addQuickPaid(${d.value})" class="btn-press py-2 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-bold text-[#F5F5F7] tabular-nums">
+                    +$${d.value}
+                </button>
+            `).join('');
+            updatePaidBreakdownText();
+        }
+
+        function addQuickPaid(val) {
+            paidBreakdown[val] = (paidBreakdown[val] || 0) + 1;
+            const totalPaid = Object.entries(paidBreakdown).reduce((sum, [k, v]) => sum + Number(k) * v, 0);
+            document.getElementById('paid-amount-input').value = totalPaid;
+            updatePaidBreakdownText();
+            recalculateChange();
+        }
+
+        function onManualPaidInput() {
+            paidBreakdown = {};
+            updatePaidBreakdownText();
+            recalculateChange();
+        }
+
+        function resetPaidBreakdown() {
+            paidBreakdown = {};
+            document.getElementById('paid-amount-input').value = '';
+            updatePaidBreakdownText();
+            recalculateChange();
+        }
+
+        function updatePaidBreakdownText() {
+            const entries = Object.entries(paidBreakdown).filter(([, v]) => v > 0);
+            const el = document.getElementById('paid-breakdown-text');
+            el.textContent = entries.length === 0 ? '' : '已點：' + entries.map(([k, v]) => `$${k}×${v}`).join(' ');
+        }
+
+        function solveChangeFromInventory(targetChange, availableCounts) {
+            if (targetChange === 0) return { possible: true, combo: {} };
+            const denoms = DENOMINATIONS.map(d => d.value).sort((a, b) => b - a);
+            const dp = new Array(targetChange + 1).fill(null);
+            dp[0] = {};
+
+            for (const d of denoms) {
+                const maxQty = availableCounts[d] || 0;
+                if (maxQty <= 0) continue;
+                for (let q = 0; q < maxQty; q++) {
+                    for (let amt = targetChange; amt >= d; amt--) {
+                        if (dp[amt - d] !== null && dp[amt] === null) {
+                            dp[amt] = { ...dp[amt - d], [d]: (dp[amt - d][d] || 0) + 1 };
+                        }
+                    }
+                }
+            }
+            return dp[targetChange] !== null ? { possible: true, combo: dp[targetChange] } : { possible: false, combo: {} };
+        }
+
+        function recalculateChange() {
+            const due = Math.max(0, Math.floor(Number(document.getElementById('due-amount-input').value) || 0));
+            const paid = Math.max(0, Math.floor(Number(document.getElementById('paid-amount-input').value) || 0));
+            const changeDisplay = document.getElementById('change-due-display');
+            const box = document.getElementById('change-suggestion-box');
+            const confirmBtn = document.getElementById('confirm-trade-btn');
+
+            if (due === 0 && paid === 0) {
+                changeDisplay.textContent = '$0';
+                changeDisplay.className = 'text-xl font-extrabold text-[#8E8E93] tabular-nums';
+                box.innerHTML = '請輸入應收金額與客人實付金額...';
+                confirmBtn.disabled = true;
+                currentTradePlan = null;
+                return;
+            }
+
+            const diff = paid - due;
+            if (diff < 0) {
+                changeDisplay.textContent = `還差 $${formatNum(Math.abs(diff))}`;
+                changeDisplay.className = 'text-lg font-extrabold text-rose-400 tabular-nums';
+                box.innerHTML = `<span class="text-rose-400">實付金額不足應收金額。</span>`;
+                confirmBtn.disabled = true;
+                currentTradePlan = null;
+                return;
+            }
+
+            changeDisplay.textContent = `$${formatNum(diff)}`;
+            changeDisplay.className = 'text-xl font-extrabold text-[#D4AF37] tabular-nums';
+
+            const acc = getActiveAccount();
+            const simulatedCounts = { ...acc.counts };
+            const hasPaidBreakdown = Object.keys(paidBreakdown).length > 0;
+            if (hasPaidBreakdown) {
+                Object.entries(paidBreakdown).forEach(([k, v]) => {
+                    simulatedCounts[k] = (simulatedCounts[k] || 0) + v;
+                });
+            }
+
+            if (diff === 0) {
+                box.innerHTML = `<span class="text-[#F5F5F7] font-semibold">✓ 金額剛好，無需找零</span>`;
+                confirmBtn.disabled = false;
+                currentTradePlan = { due, paid, change: 0, paidIn: paidBreakdown, changeOut: {}, hasPaidBreakdown };
+                return;
+            }
+
+            const result = solveChangeFromInventory(diff, simulatedCounts);
+            if (result.possible) {
+                const comboBadges = Object.entries(result.combo)
+                    .sort((a, b) => Number(b[0]) - Number(a[0]))
+                    .map(([denom, qty]) => `<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-white/10 text-[#F5F5F7] font-bold text-xs tabular-nums">$${denom} × ${qty}</span>`)
+                    .join(' ');
+                box.innerHTML = `
+                    <div class="text-[#8E8E93] mb-1">建議從「${escapeHtml(acc.name)}」找零：</div>
+                    <div class="flex flex-wrap gap-1.5">${comboBadges}</div>
+                `;
+                confirmBtn.disabled = false;
+                currentTradePlan = { due, paid, change: diff, paidIn: paidBreakdown, changeOut: result.combo, hasPaidBreakdown };
+            } else {
+                box.innerHTML = `<div class="text-rose-400 font-semibold">⚠ 目前「${escapeHtml(acc.name)}」零錢不足以湊出 $${formatNum(diff)}，請先補充零錢。</div>`;
+                confirmBtn.disabled = true;
+                currentTradePlan = null;
+            }
+        }
+
+        function executeTrade() {
+            if (!currentTradePlan) return;
+            const acc = getActiveAccount();
+            const { due, paid, change, paidIn, changeOut, hasPaidBreakdown } = currentTradePlan;
+
+            if (hasPaidBreakdown) {
+                Object.entries(paidIn).forEach(([k, v]) => {
+                    acc.counts[k] = (acc.counts[k] || 0) + v;
+                });
+            } else {
+                let rem = paid;
+                DENOMINATIONS.map(d => d.value).sort((a, b) => b - a).forEach(d => {
+                    if (rem >= d) {
+                        acc.counts[d] = (acc.counts[d] || 0) + Math.floor(rem / d);
+                        rem %= d;
+                    }
+                });
+            }
+
+            Object.entries(changeOut).forEach(([k, v]) => {
+                acc.counts[k] = Math.max(0, (acc.counts[k] || 0) - v);
+            });
+
+            addLog(acc.id, acc.name, `收款 $${due}（實收 $${paid} / 找零 $${change}）`, due);
+            saveState();
+            renderAll();
+            closeModal('change-modal');
+            showToast(`已入帳 +$${formatNum(due)}`);
+        }
+
+        // ==================== 8. 更多設定、獨立分區紀錄與總覽 ====================
+        let currentLogsFilter = 'ACTIVE';
+
+        function openMoreModal() {
+            const acc = getActiveAccount();
+            document.getElementById('modal-2000-status').textContent = appState.show2000 ? '已開啟' : '關閉';
+            document.getElementById('modal-logs-count').textContent = `${appState.logs.length} 筆`;
+            document.getElementById('modal-current-acc-name').textContent = acc.name;
+            openModal('more-modal');
+        }
+
+        function openLogsModal(filterId = null) {
+            if (filterId !== null) {
+                currentLogsFilter = filterId;
+            } else {
+                currentLogsFilter = appState.activeAccountId;
+            }
+            renderLogsModalContent();
+            openModal('logs-modal');
+        }
+
+        function renderLogsModalContent() {
+            const filterBar = document.getElementById('logs-filter-bar');
+            const listEl = document.getElementById('activity-logs-list');
+            const allAccs = getAllAccountsList();
+
+            // 生成各細項獨立篩選標籤（預設直接開啟目前所在細項的獨立紀錄）
+            const tabs = [
+                ...allAccs.map(a => ({ id: a.id, name: a.name })),
+                { id: 'ALL', name: '全部時間軸' }
+            ];
+
+            filterBar.innerHTML = tabs.map(t => {
+                const isSelected = currentLogsFilter === t.id;
+                return `
+                    <button onclick="openLogsModal('${t.id}')" class="btn-press shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                        isSelected
+                            ? 'bg-[#F5F5F7] text-black'
+                            : 'bg-white/5 hover:bg-white/10 text-[#8E8E93] hover:text-white'
+                    }">
+                        ${escapeHtml(t.name)}
+                    </button>
+                `;
+            }).join('');
+
+            const filteredLogs = currentLogsFilter === 'ALL'
+                ? appState.logs
+                : appState.logs.filter(log => log.accountId === currentLogsFilter || (!log.accountId && log.accountName === (allAccs.find(a => a.id === currentLogsFilter)?.name)));
+
+            if (filteredLogs.length === 0) {
+                listEl.innerHTML = `<div class="text-center py-8 text-xs text-[#8E8E93]">此項目尚無異動紀錄</div>`;
+            } else {
+                listEl.innerHTML = filteredLogs.slice(0, 50).map(log => `
+                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black border border-white/5 text-xs">
+                        <div class="min-w-0">
+                            <span class="text-[#F5F5F7] font-medium">${escapeHtml(log.desc)}</span>
+                            <span class="text-[#8E8E93] ml-1">· ${escapeHtml(log.accountName)} (${log.time})</span>
+                        </div>
+                        <div class="font-bold tabular-nums shrink-0 ${log.diff >= 0 ? 'text-[#F5F5F7]' : 'text-[#8E8E93]'}">
+                            ${log.diff >= 0 ? '+' : ''}$${formatNum(log.diff)}
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function clearLogsNow() {
+            if (currentLogsFilter === 'ALL') {
+                appState.logs = [];
+            } else {
+                appState.logs = appState.logs.filter(l => l.accountId !== currentLogsFilter);
+            }
+            saveState();
+            renderLogsModalContent();
+            showToast('已清空紀錄');
+        }
+
+        function openConsolidateModal() {
+            const listEl = document.getElementById('consolidate-list');
+            const subTotals = calcSubFundsOnlyTotals();
+            listEl.innerHTML = DENOMINATIONS.map(d => {
+                const totalQty = appState.subFunds.reduce((sum, sf) => sum + (sf.counts[d.value] || 0), 0);
+                if (d.value === 2000 && totalQty === 0 && !appState.show2000) return '';
+                const totalAmt = totalQty * d.value;
+                return `
+                    <div class="py-2 flex items-center justify-between text-sm">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-white w-14 tabular-nums">$${d.value}</span>
+                            <span class="text-xs text-[#8E8E93]">${d.name}</span>
+                        </div>
+                        <div class="flex items-center gap-4 tabular-nums">
+                            <span class="text-[#8E8E93]">${totalQty} ${d.type === 'bill' ? '張' : '枚'}</span>
+                            <span class="text-white font-bold w-24 text-right">$${formatNum(totalAmt)}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('') + `
+                <div class="pt-3 mt-1 flex items-center justify-between font-bold text-base">
+                    <span class="text-white">細項總計（不含總會費）</span>
+                    <span class="text-[#F5F5F7] tabular-nums">NT$ ${formatNum(subTotals.total)}</span>
+                </div>
+            `;
+            openModal('consolidate-modal');
+        }
+
+        // ==================== 9. 通用輸入與確認彈窗 ====================
+        function showGenericModal({ title, desc, showInput = false, inputValue = '', inputType = 'text', confirmText = '確認', confirmClass = 'bg-[#F5F5F7] text-black', onConfirm }) {
+            document.getElementById('generic-modal-title').textContent = title;
+            document.getElementById('generic-modal-desc').textContent = desc;
+            const inputWrap = document.getElementById('generic-modal-input-wrap');
+            const inputEl = document.getElementById('generic-modal-input');
+            const confirmBtn = document.getElementById('generic-modal-confirm');
+
+            if (showInput) {
+                inputWrap.classList.remove('hidden');
+                inputEl.type = inputType;
+                inputEl.value = inputValue;
+                if (inputType === 'number') inputEl.setAttribute('inputmode', 'numeric');
+                else inputEl.removeAttribute('inputmode');
+                setTimeout(() => { inputEl.focus(); inputEl.select(); }, 80);
+            } else {
+                inputWrap.classList.add('hidden');
+            }
+
+            confirmBtn.textContent = confirmText;
+            confirmBtn.className = `flex-1 py-2.5 rounded-xl font-bold text-sm ${confirmClass}`;
+            confirmBtn.onclick = () => onConfirm(inputEl.value);
+            openModal('generic-modal');
+        }
+
+        function openAddSubFundModal() {
+            showGenericModal({
+                title: '新增細項分區',
+                desc: '此分區將自動納入「細項總計」（與總會費分開計算）：',
+                showInput: true,
+                inputValue: '',
+                confirmText: '建立細項',
+                onConfirm: (val) => {
+                    const name = val.trim();
+                    if (!name) return showToast('請輸入名稱');
+                    const newSf = { id: 'sub-' + Date.now(), name, counts: createEmptyCounts() };
+                    appState.subFunds.push(newSf);
+                    appState.activeAccountId = newSf.id;
+                    appState.lastSubFundId = newSf.id;
+                    saveState();
+                    renderAll();
+                    closeModal('generic-modal');
+                    closeModal('subfunds-modal');
+                    showToast(`已新增「${name}」`);
+                }
+            });
+        }
+
+        function openDirectCountModal(denomValue) {
+            const acc = getActiveAccount();
+            const denom = DENOMINATIONS.find(d => d.value === denomValue);
+            const current = acc.counts[denomValue] || 0;
+            showGenericModal({
+                title: `設定 $${denomValue} (${denom.name}) 數量`,
+                desc: `直接輸入「${acc.name}」現有的${denom.type === 'bill' ? '張數' : '枚數'}：`,
+                showInput: true,
+                inputValue: current,
+                inputType: 'number',
+                confirmText: '套用',
+                onConfirm: (val) => {
+                    const next = Math.max(0, Math.floor(Number(val) || 0));
+                    const diff = next - current;
+                    if (diff !== 0) {
+                        acc.counts[denomValue] = next;
+                        addLog(acc.id, acc.name, `設定 $${denomValue} 為 ${next}${denom.type === 'bill' ? '張' : '枚'}`, diff * denomValue);
+                        saveState();
+                        renderAll();
+                    }
+                    closeModal('generic-modal');
+                }
+            });
+        }
+
+        function resetCurrentAccountConfirm() {
+            const acc = getActiveAccount();
+            showGenericModal({
+                title: `歸零「${acc.name}」？`,
+                desc: `確定只將「${acc.name}」的鈔票與硬幣數量全部歸零嗎？（不影響其他細項與總會費）`,
+                confirmText: '確認歸零',
+                confirmClass: 'bg-rose-500 text-white',
+                onConfirm: () => {
+                    acc.counts = createEmptyCounts();
+                    addLog(acc.id, acc.name, '清空此項目所有數量', 0);
+                    saveState();
+                    renderAll();
+                    closeModal('generic-modal');
+                    showToast(`已歸零「${acc.name}」`);
+                }
+            });
+        }
+
+        function resetAllDataConfirm() {
+            showGenericModal({
+                title: '全部帳目歸零？',
+                desc: '確定要將所有細項與總會費的數量全部歸零嗎？',
+                confirmText: '全部歸零',
+                confirmClass: 'bg-rose-500 text-white',
+                onConfirm: () => {
+                    appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+                    saveState();
+                    renderAll();
+                    closeModal('generic-modal');
+                    showToast('已全部歸零');
+                }
+            });
+        }
+
+        // ==================== 10. 複製 LINE 報表（各細項各自獨立列出 + 獨立總會費） ====================
+        function copyReportToClipboard() {
+            const now = new Date();
+            const dateStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const subTotals = calcSubFundsOnlyTotals();
+            const duesTotals = calcAccountTotals(appState.clubDues);
+
+            let lines = [
+                `【總務現金盤點報表】`,
+                `時間：${dateStr}`,
+                `====================`,
+                `【一、各細項獨立明細】`,
+                ``
+            ];
+
+            appState.subFunds.forEach((sf, idx) => {
+                const t = calcAccountTotals(sf);
+                lines.push(`${idx + 1}. ${sf.name}：NT$ ${formatNum(t.total)}（紙鈔 $${formatNum(t.bills)} / 硬幣 $${formatNum(t.coins)}）`);
+                const items = DENOMINATIONS
+                    .filter(d => (sf.counts[d.value] || 0) > 0)
+                    .map(d => `   · $${d.value} × ${sf.counts[d.value]}${d.type === 'bill' ? '張' : '枚'} = $${formatNum(sf.counts[d.value] * d.value)}`);
+                lines.push(...(items.length > 0 ? items : ['   · （無現金）']));
+                lines.push('');
+            });
+
+            lines.push(`▸ 細項總計（不含總會費）：NT$ ${formatNum(subTotals.total)}`);
+            lines.push(`====================`);
+            lines.push(`【二、總會費（獨立計算）】`);
+            lines.push(`▸ 總會費小計：NT$ ${formatNum(duesTotals.total)}（紙鈔 $${formatNum(duesTotals.bills)} / 硬幣 $${formatNum(duesTotals.coins)}）`);
+            const duesItems = DENOMINATIONS
+                .filter(d => (appState.clubDues.counts[d.value] || 0) > 0)
+                .map(d => `   · $${d.value} × ${appState.clubDues.counts[d.value]}${d.type === 'bill' ? '張' : '枚'} = $${formatNum(appState.clubDues.counts[d.value] * d.value)}`);
+            lines.push(...(duesItems.length > 0 ? duesItems : ['   · （無現金）']));
+
+            const text = lines.join('\n').trim();
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('已複製報表（各細項與總會費皆已獨立分開列出）');
+            } catch (err) {
+                showToast('複製失敗');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // ==================== 11. 通用工具 ====================
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('opacity-0', '-translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-2');
+            }, 2200);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderAll();
+        });
+    </script>
+</body>
+</html>
