@@ -265,7 +265,11 @@
                 <button onclick="closeModal('consolidate-modal')" class="p-1.5 rounded-lg bg-white/5 text-[#8E8E93] hover:text-white">✕</button>
             </div>
             <div id="consolidate-list" class="divide-y divide-white/10 mb-4"></div>
-    <!-- 彈窗 5：各細項獨立異動紀錄（可按細項篩選檢視） -->
+            <button onclick="closeModal('consolidate-modal')" class="w-full py-2 rounded-xl bg-white/10 text-sm font-semibold text-white">關閉</button>
+        </div>
+    </div>
+
+    <!-- 彈窗 6：各細項獨立異動紀錄（可按細項篩選檢視） -->
     <div id="logs-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
         <div class="surface-card w-full max-w-md rounded-2xl p-4 sm:p-5 max-h-[85dvh] flex flex-col border border-white/15">
             <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-white/10 shrink-0">
@@ -686,35 +690,16 @@
             renderAll();
         }
 
+        function selectDuesAccount() {
+            appState.activeAccountId = DUES_ID;
+            saveState();
+            renderAll();
+        }
+
         function toggle2000Bill() {
             appState.show2000 = !appState.show2000;
             saveState();
             renderAll();
-        }
-
-        // ==================== 5. 點鈔增減邏輯 ====================
-        function adjustCount(denomValue, delta) {
-            const acc = getActiveAccount();
-            const current = acc.counts[denomValue] || 0;
-            const next = Math.max(0, current + delta);
-            const actualDelta = next - current;
-            if (actualDelta === 0) return;
-
-            acc.counts[denomValue] = next;
-            const unit = denomValue >= 100 ? '張' : '枚';
-            const desc = actualDelta > 0
-                ? `放入 $${denomValue} × ${actualDelta}${unit}`
-                : `取出 $${denomValue} × ${Math.abs(actualDelta)}${unit}`;
-            addLog(acc.name, desc, actualDelta * denomValue);
-            saveState();
-            renderAll();
-        }
-
-        function addLog(accountName, desc, diff) {
-            const now = new Date();
-            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-            appState.logs.unshift({ time: timeStr, accountName, desc, diff });
-            if (appState.logs.length > 60) appState.logs.pop();
         }
 
         // ==================== 6. 細項分區管理彈窗 ====================
