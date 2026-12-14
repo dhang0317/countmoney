@@ -105,6 +105,9 @@
                 <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-[#8E8E93]"></span>
                 <span id="sync-text">連線中</span>
             </span>
+            <button id="lock-toggle-btn" onclick="toggleLock()" class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#8E8E93]" title="鎖定／解鎖帳本（同步儲存）">
+                🔓 未鎖定
+            </button>
             <button onclick="openChangeModal()" class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#F5F5F7]" title="收款與智慧找零計算機">
                 找零計算
             </button>
@@ -413,6 +416,7 @@
             activeAccountId: 'sub-anniversary',
             lastSubFundId: 'sub-anniversary',
             show2000: false,
+            isLocked: false,
             subFunds: [
                 { id: 'sub-anniversary', name: '校慶周邊款項', counts: createEmptyCounts() },
                 { id: 'sub-general',     name: '一般總務公費', counts: createEmptyCounts() }
@@ -448,6 +452,7 @@
                     });
                 }
                 if (typeof parsed.show2000 !== 'boolean') parsed.show2000 = false;
+                if (typeof parsed.isLocked !== 'boolean') parsed.isLocked = false;
                 if (!Array.isArray(parsed.logs)) parsed.logs = [];
                 return parsed;
             } catch (e) {
@@ -530,6 +535,32 @@
                 capSub.className = 'btn-press shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl surface-elevated hover:bg-white/10 text-[#8E8E93] hover:text-white flex items-center gap-2 transition';
                 capDues.className = 'btn-press shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#1C180D] border border-[#D4AF37] flex items-center gap-2 transition';
             }
+
+            const lockBtn = document.getElementById('lock-toggle-btn');
+            if (lockBtn) {
+                if (appState.isLocked) {
+                    lockBtn.textContent = '🔒 已鎖定';
+                    lockBtn.className = 'btn-press px-2.5 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-xs font-bold text-rose-300 transition';
+                } else {
+                    lockBtn.textContent = '🔓 未鎖定';
+                    lockBtn.className = 'btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#8E8E93] hover:text-white transition';
+                }
+            }
+        }
+
+        function guardLocked() {
+            if (appState.isLocked) {
+                showToast('🔒 帳本已鎖定，請先點右上角解鎖');
+                return true;
+            }
+            return false;
+        }
+
+        function toggleLock() {
+            appState.isLocked = !appState.isLocked;
+            saveState();
+            renderAll();
+            showToast(appState.isLocked ? '🔒 帳本已鎖定（已同步）' : '🔓 帳本已解鎖（已同步）');
         }
 
         function handleSubFundsCapsuleClick() {
@@ -620,7 +651,7 @@
                     </div>
 
                     <!-- 可點擊直接輸入張數的數字按鈕 -->
-                    <button onclick="openDirectCountModal(${denom.value})" class="btn-press px-2 sm:px-2.5 py-1 rounded-lg bg-[#151519] hover:bg-white/10 border border-white/10 text-right shrink-0" title="點擊直接輸入數量">
+                    <button onclick="openDirectCountModal(${denom.value})" ${appState.isLocked ? 'disabled' : ''} class="btn-press px-2 sm:px-2.5 py-1 rounded-lg bg-[#151519] hover:bg-white/10 disabled:opacity-60 border border-white/10 text-right shrink-0" title="${appState.isLocked ? '帳本已鎖定' : '點擊直接輸入數量'}">
                         <span class="text-sm sm:text-lg font-black ${count > 0 ? (isDues ? 'text-[#D4AF37]' : 'text-white') : 'text-[#8E8E93]'} tabular-nums leading-none">${count}</span>
                         <span class="text-[10px] text-[#8E8E93] ml-0.5">${isBill ? '張' : '枚'}</span>
                     </button>
@@ -628,12 +659,12 @@
 
                 <!-- 下半部：緊湊等寬 6 鍵快捷列 (-10 / -5 / -1 / +1 / +5 / +10) -->
                 <div class="grid grid-cols-6 gap-0.5 sm:gap-1 pt-1">
-                    <button onclick="adjustCount(${denom.value}, -10)" ${count === 0 ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.04] hover:bg-white/10 disabled:opacity-25 text-[10px] sm:text-xs font-bold text-[#8E8E93] hover:text-white tabular-nums">-10</button>
-                    <button onclick="adjustCount(${denom.value}, -5)"  ${count === 0 ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.04] hover:bg-white/10 disabled:opacity-25 text-[10px] sm:text-xs font-bold text-[#8E8E93] hover:text-white tabular-nums">-5</button>
-                    <button onclick="adjustCount(${denom.value}, -1)"  ${count === 0 ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.07] hover:bg-white/15 disabled:opacity-25 text-xs sm:text-sm font-extrabold text-[#F5F5F7] tabular-nums">-1</button>
-                    <button onclick="adjustCount(${denom.value}, 1)"   class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg ${isDues ? 'bg-[#D4AF37]/20 hover:bg-[#D4AF37]/30 text-[#D4AF37]' : 'bg-white/[0.14] hover:bg-white/25 text-white'} text-xs sm:text-sm font-extrabold tabular-nums">+1</button>
-                    <button onclick="adjustCount(${denom.value}, 5)"   class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.07] hover:bg-white/15 text-[10px] sm:text-xs font-bold text-[#F5F5F7] tabular-nums">+5</button>
-                    <button onclick="adjustCount(${denom.value}, 10)"  class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.07] hover:bg-white/15 text-[10px] sm:text-xs font-bold text-[#F5F5F7] tabular-nums">+10</button>
+                    <button onclick="adjustCount(${denom.value}, -10)" ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.04] hover:bg-white/10 disabled:opacity-25 text-[10px] sm:text-xs font-bold text-[#8E8E93] hover:text-white tabular-nums">-10</button>
+                    <button onclick="adjustCount(${denom.value}, -5)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.04] hover:bg-white/10 disabled:opacity-25 text-[10px] sm:text-xs font-bold text-[#8E8E93] hover:text-white tabular-nums">-5</button>
+                    <button onclick="adjustCount(${denom.value}, -1)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.07] hover:bg-white/15 disabled:opacity-25 text-xs sm:text-sm font-extrabold text-[#F5F5F7] tabular-nums">-1</button>
+                    <button onclick="adjustCount(${denom.value}, 1)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg ${isDues ? 'bg-[#D4AF37]/20 hover:bg-[#D4AF37]/30 text-[#D4AF37]' : 'bg-white/[0.14] hover:bg-white/25 text-white'} disabled:opacity-25 text-xs sm:text-sm font-extrabold tabular-nums">+1</button>
+                    <button onclick="adjustCount(${denom.value}, 5)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.07] hover:bg-white/15 disabled:opacity-25 text-[10px] sm:text-xs font-bold text-[#F5F5F7] tabular-nums">+5</button>
+                    <button onclick="adjustCount(${denom.value}, 10)"  ${appState.isLocked ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.07] hover:bg-white/15 disabled:opacity-25 text-[10px] sm:text-xs font-bold text-[#F5F5F7] tabular-nums">+10</button>
                 </div>
             `;
             return card;
@@ -674,6 +705,7 @@
         }
         // ==================== 5. 點鈔增減邏輯（每個細項各自獨立紀錄） ====================
         function adjustCount(denomValue, delta) {
+            if (guardLocked()) return;
             const acc = getActiveAccount();
             const current = acc.counts[denomValue] || 0;
             const next = Math.max(0, current + delta);
@@ -746,6 +778,7 @@
         }
 
         function openRenameSubFundById(id) {
+            if (guardLocked()) return;
             const sf = appState.subFunds.find(s => s.id === id);
             if (!sf) return;
             showGenericModal({
@@ -768,6 +801,7 @@
         }
 
         function openDeleteSubFundById(id) {
+            if (guardLocked()) return;
             if (appState.subFunds.length <= 1) return;
             const sf = appState.subFunds.find(s => s.id === id);
             if (!sf) return;
@@ -797,6 +831,7 @@
         let currentTradePlan = null;
 
         function openChangeModal() {
+            if (guardLocked()) return;
             const acc = getActiveAccount();
             document.getElementById('change-modal-badge').textContent = acc.name;
             document.getElementById('due-amount-input').value = '';
@@ -1026,6 +1061,7 @@
         }
 
         function clearLogsNow() {
+            if (guardLocked()) return;
             if (currentLogsFilter === 'ALL') {
                 appState.logs = [];
             } else {
@@ -1090,6 +1126,7 @@
         }
 
         function openAddSubFundModal() {
+            if (guardLocked()) return;
             showGenericModal({
                 title: '新增細項分區',
                 desc: '此分區將自動納入「細項總計」（與總會費分開計算）：',
@@ -1113,6 +1150,7 @@
         }
 
         function openDirectCountModal(denomValue) {
+            if (guardLocked()) return;
             const acc = getActiveAccount();
             const denom = DENOMINATIONS.find(d => d.value === denomValue);
             const current = acc.counts[denomValue] || 0;
@@ -1138,6 +1176,7 @@
         }
 
         function resetCurrentAccountConfirm() {
+            if (guardLocked()) return;
             const acc = getActiveAccount();
             showGenericModal({
                 title: `歸零「${acc.name}」？`,
@@ -1156,6 +1195,7 @@
         }
 
         function resetAllDataConfirm() {
+            if (guardLocked()) return;
             showGenericModal({
                 title: '全部帳目歸零？',
                 desc: '確定要將所有細項與總會費的數量全部歸零嗎？',
@@ -1316,6 +1356,7 @@
                         activeAccountId: remote.activeAccountId || remote.subFunds[0]?.id || 'sub-anniversary',
                         lastSubFundId: remote.lastSubFundId || remote.subFunds[0]?.id || 'sub-anniversary',
                         show2000: Boolean(remote.show2000),
+                        isLocked: Boolean(remote.isLocked),
                         subFunds: remote.subFunds,
                         clubDues: remote.clubDues,
                         logs: Array.isArray(remote.logs) ? remote.logs : []
