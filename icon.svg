@@ -1,4 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" fill="#FFFFFF"/>
-  <text x="256" y="364" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="340" font-weight="900" fill="#141416">$</text>
+  <defs>
+    <radialGradient id="coinGrad" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#FFF08A"/>
+      <stop offset="55%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#CA8A04"/>
+    </radialGradient>
+  </defs>
+  <circle cx="256" cy="256" r="248" fill="url(#coinGrad)"/>
+  <circle cx="256" cy="256" r="214" fill="none" stroke="#FEF08A" stroke-opacity="0.55" stroke-width="10"/>
+  <text x="256" y="346" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="290" font-weight="900" fill="#1C1917">$</text>
 </svg>
