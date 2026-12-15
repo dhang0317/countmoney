@@ -65,10 +65,45 @@
             scrollbar-width: none;
         }
         .btn-press {
-            transition: transform 0.07s ease, background-color 0.12s ease, border-color 0.12s ease;
+            transition: transform 0.08s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+            -webkit-tap-highlight-color: transparent;
         }
-        .btn-press:active {
-            transform: scale(0.94);
+        .btn-press:active:not(:disabled) {
+            transform: scale(0.92) translateY(1px);
+        }
+        .btn-tactile {
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 4px rgba(0, 0, 0, 0.45);
+        }
+        .btn-tactile:active:not(:disabled) {
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+            border-color: rgba(255, 255, 255, 0.35);
+            filter: brightness(1.25);
+        }
+        @keyframes countPopUp {
+            0% { transform: scale(1); }
+            35% { transform: scale(1.22); color: #ffffff; }
+            100% { transform: scale(1); }
+        }
+        @keyframes countPopDown {
+            0% { transform: scale(1); }
+            35% { transform: scale(0.86); color: #fda4af; }
+            100% { transform: scale(1); }
+        }
+        @keyframes cardFlash {
+            0% { border-color: rgba(255, 255, 255, 0.45); background-color: #16161B; }
+            100% { background-color: #0D0D0F; }
+        }
+        .animate-pop-up {
+            display: inline-block;
+            animation: countPopUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .animate-pop-down {
+            display: inline-block;
+            animation: countPopDown 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .animate-card-flash {
+            animation: cardFlash 0.28s ease-out;
         }
         .tabular-nums {
             font-variant-numeric: tabular-nums;
@@ -632,44 +667,52 @@
             document.getElementById('active-account-total').textContent = `$${formatNum(accTotals.total)}`;
         }
 
+        let lastPulseDenom = null;
+        let lastPulseDir = null;
+
         function createDenominationCard(denom, count, isDues) {
             const subtotal = count * denom.value;
             const isBill = denom.type === 'bill';
+            const isPulsing = lastPulseDenom === denom.value;
             const borderClass = count > 0
                 ? (isDues ? 'border-[#D4AF37]/45' : 'border-white/20')
-                : 'border-white/[0.07]';
+                : 'border-white/[0.08]';
 
             const card = document.createElement('div');
-            card.className = `h-full min-h-0 rounded-xl sm:rounded-2xl bg-[#0D0D0F] border ${borderClass} p-1.5 sm:p-2.5 flex flex-col justify-between transition`;
+            card.className = `h-full min-h-0 rounded-xl sm:rounded-2xl bg-[#0D0D0F] border ${borderClass} ${isPulsing ? 'animate-card-flash' : ''} p-2 sm:p-3 flex flex-col gap-2 transition`;
+
+            const countAnimClass = isPulsing
+                ? (lastPulseDir === 'up' ? 'animate-pop-up' : 'animate-pop-down')
+                : '';
 
             card.innerHTML = `
-                <!-- 上半部：緊湊單行資訊列（左：圖示與面額 / 右：可點擊直接輸入張數按鈕） -->
-                <div class="flex items-center justify-between gap-1 min-h-0">
-                    <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <!-- 上半部：放大版面額、小計與張數按鈕 -->
+                <div class="flex items-center justify-between gap-1.5 shrink-0">
+                    <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
                         ${getCompactCurrencySVG(denom)}
                         <div class="min-w-0 leading-tight">
-                            <div class="text-xs sm:text-base font-black text-[#F5F5F7] tabular-nums">$${denom.value}</div>
-                            <div class="text-[10px] sm:text-xs text-[#8E8E93] tabular-nums truncate">
+                            <div class="text-base sm:text-xl font-black text-[#F5F5F7] tabular-nums tracking-tight">$${denom.value}</div>
+                            <div class="text-xs sm:text-sm font-semibold text-[#A1A1AA] tabular-nums truncate">
                                 $${formatNum(subtotal)}
                             </div>
                         </div>
                     </div>
 
-                    <!-- 可點擊直接輸入張數的數字按鈕 -->
-                    <button onclick="openDirectCountModal(${denom.value})" ${appState.isLocked ? 'disabled' : ''} class="btn-press px-2 sm:px-2.5 py-1 rounded-lg bg-[#151519] hover:bg-white/10 disabled:opacity-60 border border-white/10 text-right shrink-0" title="${appState.isLocked ? '帳本已鎖定' : '點擊直接輸入數量'}">
-                        <span class="text-sm sm:text-lg font-black ${count > 0 ? (isDues ? 'text-[#D4AF37]' : 'text-white') : 'text-[#8E8E93]'} tabular-nums leading-none">${count}</span>
-                        <span class="text-[10px] text-[#8E8E93] ml-0.5">${isBill ? '張' : '枚'}</span>
+                    <!-- 可點擊直接輸入張數的大數字按鈕 -->
+                    <button onclick="openDirectCountModal(${denom.value})" ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-[#18181D] hover:bg-white/10 disabled:opacity-60 text-right shrink-0" title="${appState.isLocked ? '帳本已鎖定' : '點擊直接輸入數量'}">
+                        <span class="text-xl sm:text-2xl font-black ${count > 0 ? (isDues ? 'text-[#D4AF37]' : 'text-white') : 'text-[#8E8E93]'} tabular-nums leading-none ${countAnimClass}">${count}</span>
+                        <span class="text-xs sm:text-sm font-semibold text-[#8E8E93] ml-0.5">${isBill ? '張' : '枚'}</span>
                     </button>
                 </div>
 
-                <!-- 下半部：緊湊等寬 6 鍵快捷列 (-10 / -5 / -1 / +1 / +5 / +10) -->
-                <div class="grid grid-cols-6 gap-0.5 sm:gap-1 pt-1">
-                    <button onclick="adjustCount(${denom.value}, -10)" ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.04] hover:bg-white/10 disabled:opacity-25 text-[10px] sm:text-xs font-bold text-[#8E8E93] hover:text-white tabular-nums">-10</button>
-                    <button onclick="adjustCount(${denom.value}, -5)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.04] hover:bg-white/10 disabled:opacity-25 text-[10px] sm:text-xs font-bold text-[#8E8E93] hover:text-white tabular-nums">-5</button>
-                    <button onclick="adjustCount(${denom.value}, -1)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.07] hover:bg-white/15 disabled:opacity-25 text-xs sm:text-sm font-extrabold text-[#F5F5F7] tabular-nums">-1</button>
-                    <button onclick="adjustCount(${denom.value}, 1)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg ${isDues ? 'bg-[#D4AF37]/20 hover:bg-[#D4AF37]/30 text-[#D4AF37]' : 'bg-white/[0.14] hover:bg-white/25 text-white'} disabled:opacity-25 text-xs sm:text-sm font-extrabold tabular-nums">+1</button>
-                    <button onclick="adjustCount(${denom.value}, 5)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.07] hover:bg-white/15 disabled:opacity-25 text-[10px] sm:text-xs font-bold text-[#F5F5F7] tabular-nums">+5</button>
-                    <button onclick="adjustCount(${denom.value}, 10)"  ${appState.isLocked ? 'disabled' : ''} class="btn-press h-7 sm:h-9 rounded-md sm:rounded-lg bg-white/[0.07] hover:bg-white/15 disabled:opacity-25 text-[10px] sm:text-xs font-bold text-[#F5F5F7] tabular-nums">+10</button>
+                <!-- 下半部：填滿卡片的 2x3 大型立體快捷按鈕區（上排加、下排減） -->
+                <div class="flex-1 min-h-0 grid grid-cols-3 grid-rows-2 gap-1.5 sm:gap-2">
+                    <button onclick="adjustCount(${denom.value}, 1)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile h-full min-h-[34px] sm:min-h-[42px] rounded-lg sm:rounded-xl ${isDues ? 'bg-[#D4AF37]/25 hover:bg-[#D4AF37]/35 text-[#F5D77A] border-[#D4AF37]/40' : 'bg-white/[0.16] hover:bg-white/25 text-white border-white/20'} disabled:opacity-25 text-sm sm:text-base font-black tabular-nums">+1</button>
+                    <button onclick="adjustCount(${denom.value}, 5)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile h-full min-h-[34px] sm:min-h-[42px] rounded-lg sm:rounded-xl bg-white/[0.10] hover:bg-white/[0.18] disabled:opacity-25 text-sm sm:text-base font-extrabold text-[#F5F5F7] tabular-nums">+5</button>
+                    <button onclick="adjustCount(${denom.value}, 10)"  ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile h-full min-h-[34px] sm:min-h-[42px] rounded-lg sm:rounded-xl bg-white/[0.10] hover:bg-white/[0.18] disabled:opacity-25 text-sm sm:text-base font-extrabold text-[#F5F5F7] tabular-nums">+10</button>
+                    <button onclick="adjustCount(${denom.value}, -1)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile h-full min-h-[34px] sm:min-h-[42px] rounded-lg sm:rounded-xl bg-white/[0.06] hover:bg-rose-500/15 disabled:opacity-25 text-sm sm:text-base font-extrabold text-[#D4D4D8] hover:text-rose-200 tabular-nums">-1</button>
+                    <button onclick="adjustCount(${denom.value}, -5)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile h-full min-h-[34px] sm:min-h-[42px] rounded-lg sm:rounded-xl bg-white/[0.04] hover:bg-rose-500/15 disabled:opacity-25 text-sm sm:text-base font-bold text-[#A1A1AA] hover:text-rose-200 tabular-nums">-5</button>
+                    <button onclick="adjustCount(${denom.value}, -10)" ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile h-full min-h-[34px] sm:min-h-[42px] rounded-lg sm:rounded-xl bg-white/[0.04] hover:bg-rose-500/15 disabled:opacity-25 text-sm sm:text-base font-bold text-[#A1A1AA] hover:text-rose-200 tabular-nums">-10</button>
                 </div>
             `;
             return card;
@@ -707,6 +750,9 @@
             coinDenoms.forEach(denom => {
                 coinsGrid.appendChild(createDenominationCard(denom, acc.counts[denom.value] || 0, isDues));
             });
+
+            lastPulseDenom = null;
+            lastPulseDir = null;
         }
         // ==================== 5. 點鈔增減邏輯（每個細項各自獨立紀錄） ====================
         function adjustCount(denomValue, delta) {
@@ -723,6 +769,9 @@
                 ? `放入 $${denomValue} × ${actualDelta}${unit}`
                 : `取出 $${denomValue} × ${Math.abs(actualDelta)}${unit}`;
             addLog(acc.id, acc.name, desc, actualDelta * denomValue);
+            if (navigator.vibrate) navigator.vibrate(12);
+            lastPulseDenom = denomValue;
+            lastPulseDir = actualDelta > 0 ? 'up' : 'down';
             saveState();
             renderAll();
         }
