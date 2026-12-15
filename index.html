@@ -111,7 +111,7 @@
                 <span id="sync-text">連線中</span>
             </span>
             <button id="lock-toggle-btn" onclick="toggleLock()" class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#8E8E93]" title="鎖定／解鎖帳本（同步儲存）">
-                🔓 未鎖定
+                未鎖定
             </button>
             <button onclick="openChangeModal()" class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#F5F5F7]" title="收款與智慧找零計算機">
                 找零計算
@@ -544,10 +544,10 @@
             const lockBtn = document.getElementById('lock-toggle-btn');
             if (lockBtn) {
                 if (appState.isLocked) {
-                    lockBtn.textContent = '🔒 已鎖定';
+                    lockBtn.textContent = '已鎖定';
                     lockBtn.className = 'btn-press px-2.5 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-xs font-bold text-rose-300 transition';
                 } else {
-                    lockBtn.textContent = '🔓 未鎖定';
+                    lockBtn.textContent = '未鎖定';
                     lockBtn.className = 'btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#8E8E93] hover:text-white transition';
                 }
             }
@@ -555,7 +555,7 @@
 
         function guardLocked() {
             if (appState.isLocked) {
-                showToast('🔒 帳本已鎖定，請先點右上角解鎖');
+                showToast('帳本已鎖定，請先點右上角解鎖');
                 return true;
             }
             return false;
@@ -565,7 +565,7 @@
             appState.isLocked = !appState.isLocked;
             saveState();
             renderAll();
-            showToast(appState.isLocked ? '🔒 帳本已鎖定（已同步）' : '🔓 帳本已解鎖（已同步）');
+            showToast(appState.isLocked ? '帳本已鎖定（已同步）' : '帳本已解鎖（已同步）');
         }
 
         function handleSubFundsCapsuleClick() {
