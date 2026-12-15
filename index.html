@@ -132,7 +132,7 @@
                 <div class="text-left leading-tight">
                     <div class="text-[10px] sm:text-[11px] font-semibold text-[#D4AF37] flex items-center gap-1">
                         <span>總會費</span>
-                        <span class="text-[9px] px-1 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/30">獨立</span>
+                        <span class="hidden sm:inline text-[9px] px-1 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/30">獨立</span>
                     </div>
                     <div class="text-xs sm:text-sm font-black text-[#D4AF37] tabular-nums">$<span id="dues-total">0</span></div>
                 </div>
@@ -396,7 +396,7 @@
                 }
 
                 return `
-                <svg viewBox="0 0 92 44" class="w-16 sm:w-20 h-8 sm:h-9 rounded-md overflow-hidden shrink-0 block shadow-sm">
+                <svg viewBox="0 0 92 44" class="w-9 sm:w-14 h-[18px] sm:h-7 rounded sm:rounded-md overflow-hidden shrink-0 block shadow-sm">
                     <defs>
                         <linearGradient id="${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
                             <stop offset="0%" stop-color="${item.tint}" stop-opacity="0.85"/>
@@ -686,22 +686,22 @@
                 : '';
 
             card.innerHTML = `
-                <!-- 上半部：放大版面額、小計與張數按鈕 -->
-                <div class="flex items-center justify-between gap-1.5 shrink-0">
-                    <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+                <!-- 上半部：協調比例的面額、小計與張數按鈕 -->
+                <div class="flex items-center justify-between gap-1 shrink-0">
+                    <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
                         ${getCompactCurrencySVG(denom)}
                         <div class="min-w-0 leading-tight">
-                            <div class="text-base sm:text-xl font-black text-[#F5F5F7] tabular-nums tracking-tight">$${denom.value}</div>
-                            <div class="text-xs sm:text-sm font-semibold text-[#A1A1AA] tabular-nums truncate">
+                            <div class="text-[15px] sm:text-xl font-black text-[#F5F5F7] tabular-nums tracking-tight whitespace-nowrap">$${denom.value}</div>
+                            <div class="text-[11px] sm:text-sm font-semibold text-[#A1A1AA] tabular-nums whitespace-nowrap">
                                 $${formatNum(subtotal)}
                             </div>
                         </div>
                     </div>
 
-                    <!-- 可點擊直接輸入張數的大數字按鈕 -->
-                    <button onclick="openDirectCountModal(${denom.value})" ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-[#18181D] hover:bg-white/10 disabled:opacity-60 text-right shrink-0" title="${appState.isLocked ? '帳本已鎖定' : '點擊直接輸入數量'}">
-                        <span class="text-xl sm:text-2xl font-black ${count > 0 ? (isDues ? 'text-[#D4AF37]' : 'text-white') : 'text-[#8E8E93]'} tabular-nums leading-none ${countAnimClass}">${count}</span>
-                        <span class="text-xs sm:text-sm font-semibold text-[#8E8E93] ml-0.5">${isBill ? '張' : '枚'}</span>
+                    <!-- 可點擊直接輸入張數的數字按鈕 -->
+                    <button onclick="openDirectCountModal(${denom.value})" ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#18181D] hover:bg-white/10 disabled:opacity-60 text-right shrink-0" title="${appState.isLocked ? '帳本已鎖定' : '點擊直接輸入數量'}">
+                        <span class="text-lg sm:text-2xl font-black ${count > 0 ? (isDues ? 'text-[#D4AF37]' : 'text-white') : 'text-[#8E8E93]'} tabular-nums leading-none ${countAnimClass}">${count}</span>
+                        <span class="text-[11px] sm:text-sm font-semibold text-[#8E8E93] ml-0.5">${isBill ? '張' : '枚'}</span>
                     </button>
                 </div>
 
