@@ -108,6 +108,39 @@
         .tabular-nums {
             font-variant-numeric: tabular-nums;
         }
+        /* ==================== 同心圓角半徑系統 (Concentric Border Radius) ==================== */
+        .concentric-card {
+            --outer-r: 18px;
+            --outer-p: 8px;
+            --outer-b: 1px;
+            --inner-r: max(calc(var(--outer-r) / 2), calc(var(--outer-r) - var(--outer-p) - var(--outer-b)));
+            border-radius: var(--outer-r);
+            padding: var(--outer-p);
+            border-width: var(--outer-b);
+        }
+        .concentric-card--compact {
+            --outer-r: 16px;
+            --outer-p: 6px;
+            --outer-b: 1px;
+            --inner-r: max(calc(var(--outer-r) / 2), calc(var(--outer-r) - var(--outer-p) - var(--outer-b)));
+        }
+        @media (min-width: 640px) {
+            .concentric-card {
+                --outer-r: 22px;
+                --outer-p: 12px;
+                --outer-b: 1px;
+                --inner-r: 11px;
+            }
+            .concentric-card--compact {
+                --outer-r: 20px;
+                --outer-p: 10px;
+                --outer-b: 1px;
+                --inner-r: 10px;
+            }
+        }
+        .concentric-inner {
+            border-radius: var(--inner-r);
+        }
     </style>
 </head>
 <body class="h-[100dvh] w-screen overflow-hidden flex flex-col px-2.5 sm:px-4 py-2 sm:py-3 selection:bg-[#D4AF37]/30 selection:text-white">
@@ -709,6 +742,26 @@
         let lastPulseDenom = null;
         let lastPulseDir = null;
 
+        /**
+         * 同心圓角半徑計算函式（Concentric Border Radius）
+         * 1. 基本公式：outerRadius - outerBorder - padding
+         * 2. 最小下限：outerRadius / 2
+         * 3. 大內距回彈：當 offset 介於 outerRadius/2 與 2*outerRadius 之間，平滑過渡回 defaultInnerRadius
+         */
+        function calcConcentricRadius(outerRadius, padding, outerBorder = 1, defaultInnerRadius = 12) {
+            const offset = padding + outerBorder;
+            const minRadius = outerRadius / 2;
+            if (offset <= minRadius) {
+                return outerRadius - offset;
+            }
+            const maxOffset = outerRadius * 2;
+            if (offset >= maxOffset) {
+                return defaultInnerRadius;
+            }
+            const t = (offset - minRadius) / (maxOffset - minRadius);
+            return Math.round((minRadius + t * (defaultInnerRadius - minRadius)) * 100) / 100;
+        }
+
         function createDenominationCard(denom, count, isDues, isCompact = false) {
             const subtotal = count * denom.value;
             const isBill = denom.type === 'bill';
@@ -718,7 +771,7 @@
                 : 'border-white/[0.08]';
 
             const card = document.createElement('div');
-            card.className = `h-full min-h-0 rounded-xl sm:rounded-2xl bg-[#0D0D0F] border ${borderClass} ${isPulsing ? 'animate-card-flash' : ''} ${isCompact ? 'p-1.5 sm:p-2.5 gap-1.5' : 'p-2 sm:p-3 gap-2'} flex flex-col transition`;
+            card.className = `h-full min-h-0 concentric-card ${isCompact ? 'concentric-card--compact gap-1.5' : 'gap-2'} bg-[#0D0D0F] border ${borderClass} ${isPulsing ? 'animate-card-flash' : ''} flex flex-col transition`;
 
             const countAnimClass = isPulsing
                 ? (lastPulseDir === 'up' ? 'animate-pop-up' : 'animate-pop-down')
@@ -735,7 +788,7 @@
                     </div>
                     <div class="flex items-center justify-between gap-1 min-w-0">
                         <span class="text-[11px] sm:text-xs font-semibold text-[#A1A1AA] tabular-nums truncate">$${formatNum(subtotal)}</span>
-                        <button onclick="openDirectCountModal(${denom.value})" ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-lg bg-[#18181D] hover:bg-white/10 disabled:opacity-60 text-right shrink-0" title="${appState.isLocked ? '帳本已鎖定' : '點擊直接輸入數量'}">
+                        <button onclick="openDirectCountModal(${denom.value})" ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile concentric-inner px-1.5 sm:px-2.5 py-0.5 sm:py-1 bg-[#18181D] hover:bg-white/10 disabled:opacity-60 text-right shrink-0" title="${appState.isLocked ? '帳本已鎖定' : '點擊直接輸入數量'}">
                             <span class="text-sm sm:text-lg font-black ${count > 0 ? (isDues ? 'text-[#D4AF37]' : 'text-white') : 'text-[#8E8E93]'} tabular-nums leading-none ${countAnimClass}">${count}</span>
                             <span class="text-[10px] sm:text-xs font-semibold text-[#8E8E93] ml-0.5">${isBill ? '張' : '枚'}</span>
                         </button>
@@ -755,7 +808,7 @@
                     </div>
 
                     <!-- 可點擊直接輸入張數的數字按鈕 -->
-                    <button onclick="openDirectCountModal(${denom.value})" ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-[#18181D] hover:bg-white/10 disabled:opacity-60 text-right shrink-0" title="${appState.isLocked ? '帳本已鎖定' : '點擊直接輸入數量'}">
+                    <button onclick="openDirectCountModal(${denom.value})" ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile concentric-inner px-2 sm:px-3 py-1 sm:py-1.5 bg-[#18181D] hover:bg-white/10 disabled:opacity-60 text-right shrink-0" title="${appState.isLocked ? '帳本已鎖定' : '點擊直接輸入數量'}">
                         <span class="text-lg sm:text-2xl font-black ${count > 0 ? (isDues ? 'text-[#D4AF37]' : 'text-white') : 'text-[#8E8E93]'} tabular-nums leading-none ${countAnimClass}">${count}</span>
                         <span class="text-[11px] sm:text-sm font-semibold text-[#8E8E93] ml-0.5">${isBill ? '張' : '枚'}</span>
                     </button>
@@ -769,14 +822,14 @@
             card.innerHTML = `
                 ${headerHtml}
 
-                <!-- 下半部：填滿卡片的 2x3 大型立體快捷按鈕區（上排綠色加、下排紅色減） -->
+                <!-- 下半部：填滿卡片的 2x3 大型立體快捷按鈕區（上排綠色加、下排紅色減，套用同心圓角） -->
                 <div class="flex-1 min-h-0 grid grid-cols-3 grid-rows-2 ${btnGap}">
-                    <button onclick="adjustCount(${denom.value}, 1)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/30 text-emerald-200 disabled:opacity-25 ${btnText} font-black tabular-nums">+1</button>
-                    <button onclick="adjustCount(${denom.value}, 5)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-emerald-500/12 hover:bg-emerald-500/22 border-emerald-400/20 text-emerald-300 disabled:opacity-25 ${btnText} font-extrabold tabular-nums">+5</button>
-                    <button onclick="adjustCount(${denom.value}, 10)"  ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-emerald-500/12 hover:bg-emerald-500/22 border-emerald-400/20 text-emerald-300 disabled:opacity-25 ${btnText} font-extrabold tabular-nums">+10</button>
-                    <button onclick="adjustCount(${denom.value}, -1)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-rose-500/12 hover:bg-rose-500/22 border-rose-400/20 text-rose-200 disabled:opacity-25 ${btnText} font-extrabold tabular-nums">-1</button>
-                    <button onclick="adjustCount(${denom.value}, -5)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-rose-500/[0.08] hover:bg-rose-500/18 border-rose-400/15 text-rose-300/90 disabled:opacity-25 ${btnText} font-bold tabular-nums">-5</button>
-                    <button onclick="adjustCount(${denom.value}, -10)" ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-rose-500/[0.08] hover:bg-rose-500/18 border-rose-400/15 text-rose-300/90 disabled:opacity-25 ${btnText} font-bold tabular-nums">-10</button>
+                    <button onclick="adjustCount(${denom.value}, 1)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile concentric-inner h-full ${btnMinH} bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/30 text-emerald-200 disabled:opacity-25 ${btnText} font-black tabular-nums">+1</button>
+                    <button onclick="adjustCount(${denom.value}, 5)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile concentric-inner h-full ${btnMinH} bg-emerald-500/12 hover:bg-emerald-500/22 border-emerald-400/20 text-emerald-300 disabled:opacity-25 ${btnText} font-extrabold tabular-nums">+5</button>
+                    <button onclick="adjustCount(${denom.value}, 10)"  ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile concentric-inner h-full ${btnMinH} bg-emerald-500/12 hover:bg-emerald-500/22 border-emerald-400/20 text-emerald-300 disabled:opacity-25 ${btnText} font-extrabold tabular-nums">+10</button>
+                    <button onclick="adjustCount(${denom.value}, -1)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile concentric-inner h-full ${btnMinH} bg-rose-500/12 hover:bg-rose-500/22 border-rose-400/20 text-rose-200 disabled:opacity-25 ${btnText} font-extrabold tabular-nums">-1</button>
+                    <button onclick="adjustCount(${denom.value}, -5)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile concentric-inner h-full ${btnMinH} bg-rose-500/[0.08] hover:bg-rose-500/18 border-rose-400/15 text-rose-300/90 disabled:opacity-25 ${btnText} font-bold tabular-nums">-5</button>
+                    <button onclick="adjustCount(${denom.value}, -10)" ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile concentric-inner h-full ${btnMinH} bg-rose-500/[0.08] hover:bg-rose-500/18 border-rose-400/15 text-rose-300/90 disabled:opacity-25 ${btnText} font-bold tabular-nums">-10</button>
                 </div>
             `;
             return card;
