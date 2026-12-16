@@ -172,6 +172,11 @@
             </button>
         </div>
 
+        <!-- 中間：自訂快捷連結列（跨裝置雲端同步） -->
+        <div id="quick-links-bar" class="flex items-center gap-1.5 min-w-0 overflow-x-auto no-scrollbar">
+            <!-- JS 動態生成快捷連結膠囊 + 管理鈕 -->
+        </div>
+
         <!-- 右側：精簡功能按鈕列 -->
         <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <span id="sync-status-badge" class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 text-[10px] font-semibold text-[#8E8E93]" title="Firebase 雲端同步狀態">
@@ -348,6 +353,31 @@
         </div>
     </div>
 
+    <!-- 彈窗 4：快捷連結管理（可自由新增/刪除外部連結並同步） -->
+    <div id="links-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div class="surface-card w-full max-w-md rounded-2xl p-4 sm:p-5 border border-white/15">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
+                <div>
+                    <h3 class="text-base font-bold text-white">快捷連結管理</h3>
+                    <p class="text-xs text-[#8E8E93]">集中管理常用網頁連結，自動雲端同步</p>
+                </div>
+                <button onclick="closeModal('links-modal')" class="p-1.5 rounded-lg bg-white/5 text-[#8E8E93] hover:text-white">✕</button>
+            </div>
+
+            <div class="space-y-2 mb-4">
+                <input id="new-link-title" type="text" placeholder="連結名稱（例如：庫存管理）" class="w-full px-3 py-2 rounded-xl bg-[#151519] border border-white/10 text-sm text-white placeholder-[#636366] focus:outline-none focus:border-white/30">
+                <div class="flex gap-2">
+                    <input id="new-link-url" type="url" placeholder="https://..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#151519] border border-white/10 text-sm text-white placeholder-[#636366] focus:outline-none focus:border-white/30">
+                    <button onclick="addQuickLink()" class="btn-press shrink-0 px-4 py-2 rounded-xl bg-[#F5F5F7] text-black text-xs sm:text-sm font-bold">新增</button>
+                </div>
+            </div>
+
+            <div id="links-manager-list" class="space-y-2 max-h-[45dvh] overflow-y-auto mb-4"></div>
+
+            <button onclick="closeModal('links-modal')" class="w-full py-2 rounded-xl bg-white/5 text-xs text-[#8E8E93]">關閉</button>
+        </div>
+    </div>
+
     <!-- 彈窗 5：細項合併點鈔總覽（不含總會費） -->
     <div id="consolidate-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
         <div class="surface-card w-full max-w-md rounded-2xl p-4 sm:p-5 max-h-[85dvh] overflow-y-auto border border-white/15">
@@ -506,6 +536,9 @@
                 name: '總會費',
                 counts: createEmptyCounts()
             },
+            quickLinks: [
+                { id: 'link-inventory', title: '庫存管理', url: 'https://dhang0317.github.io/inventory' }
+            ],
             logs: []
         };
 
@@ -533,6 +566,9 @@
                 }
                 if (typeof parsed.show2000 !== 'boolean') parsed.show2000 = false;
                 if (typeof parsed.isLocked !== 'boolean') parsed.isLocked = false;
+                if (!Array.isArray(parsed.quickLinks)) {
+                    parsed.quickLinks = JSON.parse(JSON.stringify(DEFAULT_STATE.quickLinks));
+                }
                 if (!Array.isArray(parsed.logs)) parsed.logs = [];
                 return parsed;
             } catch (e) {
@@ -594,8 +630,94 @@
         // ==================== 4. 單屏免捲動核心渲染 ====================
         function renderAll() {
             renderTopHeader();
+            renderQuickLinksBar();
             renderQuickTabsBar();
             renderDenominationsGrid();
+        }
+
+        function renderQuickLinksBar() {
+            const bar = document.getElementById('quick-links-bar');
+            if (!bar) return;
+            const links = Array.isArray(appState.quickLinks) ? appState.quickLinks : [];
+            bar.innerHTML = '';
+
+            links.forEach(link => {
+                const a = document.createElement('a');
+                a.href = link.url;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.className = 'btn-press shrink-0 px-2.5 py-1.5 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-sky-300 border-sky-400/25 flex items-center gap-1 transition';
+                a.title = link.url;
+                a.innerHTML = `<span class="truncate max-w-[96px]">${escapeHtml(link.title)}</span><span class="opacity-60 text-[10px]">↗</span>`;
+                bar.appendChild(a);
+            });
+
+            const addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.onclick = openLinksModal;
+            addBtn.className = 'btn-press shrink-0 px-2 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/10 border border-white/10 text-xs font-semibold text-[#8E8E93] hover:text-white transition';
+            addBtn.title = '管理快捷連結';
+            addBtn.textContent = links.length > 0 ? '+' : '+ 連結';
+            bar.appendChild(addBtn);
+        }
+
+        function openLinksModal() {
+            renderLinksManagerList();
+            openModal('links-modal');
+            setTimeout(() => document.getElementById('new-link-title')?.focus(), 50);
+        }
+
+        function renderLinksManagerList() {
+            const list = document.getElementById('links-manager-list');
+            if (!list) return;
+            const links = Array.isArray(appState.quickLinks) ? appState.quickLinks : [];
+            if (links.length === 0) {
+                list.innerHTML = `<div class="text-center py-6 text-xs text-[#636366]">尚未新增任何快捷連結</div>`;
+                return;
+            }
+            list.innerHTML = links.map(link => `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#151519] border border-white/10">
+                    <div class="min-w-0 flex-1">
+                        <div class="text-sm font-semibold text-white truncate">${escapeHtml(link.title)}</div>
+                        <div class="text-[11px] text-[#8E8E93] truncate">${escapeHtml(link.url)}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer" class="btn-press px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-300">開啟 ↗</a>
+                        <button onclick="deleteQuickLink('${escapeHtml(link.id)}')" class="btn-press px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-xs font-semibold text-rose-300">刪除</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addQuickLink() {
+            const titleEl = document.getElementById('new-link-title');
+            const urlEl = document.getElementById('new-link-url');
+            const title = (titleEl.value || '').trim();
+            let url = (urlEl.value || '').trim();
+            if (!title || !url) {
+                showToast('請輸入連結名稱與網址');
+                return;
+            }
+            if (!/^https?:\/\//i.test(url)) {
+                url = 'https://' + url;
+            }
+            if (!Array.isArray(appState.quickLinks)) appState.quickLinks = [];
+            appState.quickLinks.push({ id: 'link-' + Date.now(), title, url });
+            titleEl.value = '';
+            urlEl.value = '';
+            saveState();
+            renderQuickLinksBar();
+            renderLinksManagerList();
+            showToast(`已新增連結：${title}`);
+        }
+
+        function deleteQuickLink(id) {
+            if (!Array.isArray(appState.quickLinks)) return;
+            appState.quickLinks = appState.quickLinks.filter(l => l.id !== id);
+            saveState();
+            renderQuickLinksBar();
+            renderLinksManagerList();
+            showToast('已刪除連結');
         }
 
         function renderTopHeader() {
@@ -1590,6 +1712,7 @@
                         isLocked: Boolean(remote.isLocked),
                         subFunds: remote.subFunds,
                         clubDues: remote.clubDues,
+                        quickLinks: Array.isArray(remote.quickLinks) ? remote.quickLinks : JSON.parse(JSON.stringify(DEFAULT_STATE.quickLinks)),
                         logs: Array.isArray(remote.logs) ? remote.logs : []
                     };
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
