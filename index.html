@@ -145,6 +145,9 @@
                 <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-[#8E8E93]"></span>
                 <span id="sync-text">連線中</span>
             </span>
+            <button id="undo-btn" onclick="undoLastAction()" disabled class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 disabled:opacity-30 text-xs font-semibold text-amber-300 border-amber-400/30 transition" title="復原上一步操作">
+                復原
+            </button>
             <button id="lock-toggle-btn" onclick="toggleLock()" class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#8E8E93]" title="鎖定／解鎖帳本（同步儲存）">
                 未鎖定
             </button>
@@ -283,6 +286,10 @@
                 <button onclick="closeModal('more-modal')" class="p-1.5 rounded-lg bg-white/5 text-[#8E8E93] hover:text-white">✕</button>
             </div>
             <div class="space-y-2 mb-4">
+                <button onclick="closeModal('more-modal'); exportSpreadsheetCSV();" class="w-full py-2.5 px-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-left text-sm font-semibold text-emerald-200 flex items-center justify-between">
+                    <span>匯出試算表（Excel / Google 試算表）</span>
+                    <span class="text-xs text-emerald-300">.CSV</span>
+                </button>
                 <button onclick="toggle2000Bill(); closeModal('more-modal');" class="w-full py-2.5 px-3.5 rounded-xl surface-elevated hover:bg-white/10 text-left text-sm font-semibold text-white flex items-center justify-between">
                     <span>顯示 $2000 紙鈔（上排擴展為 5 張）</span>
                     <span id="modal-2000-status" class="text-xs px-2 py-0.5 rounded bg-white/10 text-[#D4AF37]">關閉</span>
@@ -586,6 +593,38 @@
                     lockBtn.className = 'btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#8E8E93] hover:text-white transition';
                 }
             }
+
+            const undoBtn = document.getElementById('undo-btn');
+            if (undoBtn) {
+                undoBtn.disabled = appState.isLocked || undoStack.length === 0;
+            }
+        }
+
+        const undoStack = [];
+        function pushUndoSnapshot(label) {
+            undoStack.push({
+                label,
+                subFunds: JSON.parse(JSON.stringify(appState.subFunds)),
+                clubDues: JSON.parse(JSON.stringify(appState.clubDues)),
+                logs: JSON.parse(JSON.stringify(appState.logs))
+            });
+            if (undoStack.length > 30) undoStack.shift();
+        }
+
+        function undoLastAction() {
+            if (guardLocked()) return;
+            if (undoStack.length === 0) {
+                showToast('目前沒有可復原的操作');
+                return;
+            }
+            const snap = undoStack.pop();
+            appState.subFunds = snap.subFunds;
+            appState.clubDues = snap.clubDues;
+            appState.logs = snap.logs;
+            if (navigator.vibrate) navigator.vibrate(15);
+            saveState();
+            renderAll();
+            showToast(`已復原：${snap.label}`);
         }
 
         function guardLocked() {
@@ -730,14 +769,14 @@
             card.innerHTML = `
                 ${headerHtml}
 
-                <!-- 下半部：填滿卡片的 2x3 大型立體快捷按鈕區（上排加、下排減） -->
+                <!-- 下半部：填滿卡片的 2x3 大型立體快捷按鈕區（上排綠色加、下排紅色減） -->
                 <div class="flex-1 min-h-0 grid grid-cols-3 grid-rows-2 ${btnGap}">
-                    <button onclick="adjustCount(${denom.value}, 1)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl ${isDues ? 'bg-[#D4AF37]/25 hover:bg-[#D4AF37]/35 text-[#F5D77A] border-[#D4AF37]/40' : 'bg-white/[0.16] hover:bg-white/25 text-white border-white/20'} disabled:opacity-25 ${btnText} font-black tabular-nums">+1</button>
-                    <button onclick="adjustCount(${denom.value}, 5)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-white/[0.10] hover:bg-white/[0.18] disabled:opacity-25 ${btnText} font-extrabold text-[#F5F5F7] tabular-nums">+5</button>
-                    <button onclick="adjustCount(${denom.value}, 10)"  ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-white/[0.10] hover:bg-white/[0.18] disabled:opacity-25 ${btnText} font-extrabold text-[#F5F5F7] tabular-nums">+10</button>
-                    <button onclick="adjustCount(${denom.value}, -1)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-white/[0.06] hover:bg-rose-500/15 disabled:opacity-25 ${btnText} font-extrabold text-[#D4D4D8] hover:text-rose-200 tabular-nums">-1</button>
-                    <button onclick="adjustCount(${denom.value}, -5)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-white/[0.04] hover:bg-rose-500/15 disabled:opacity-25 ${btnText} font-bold text-[#A1A1AA] hover:text-rose-200 tabular-nums">-5</button>
-                    <button onclick="adjustCount(${denom.value}, -10)" ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-white/[0.04] hover:bg-rose-500/15 disabled:opacity-25 ${btnText} font-bold text-[#A1A1AA] hover:text-rose-200 tabular-nums">-10</button>
+                    <button onclick="adjustCount(${denom.value}, 1)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/30 text-emerald-200 disabled:opacity-25 ${btnText} font-black tabular-nums">+1</button>
+                    <button onclick="adjustCount(${denom.value}, 5)"   ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-emerald-500/12 hover:bg-emerald-500/22 border-emerald-400/20 text-emerald-300 disabled:opacity-25 ${btnText} font-extrabold tabular-nums">+5</button>
+                    <button onclick="adjustCount(${denom.value}, 10)"  ${appState.isLocked ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-emerald-500/12 hover:bg-emerald-500/22 border-emerald-400/20 text-emerald-300 disabled:opacity-25 ${btnText} font-extrabold tabular-nums">+10</button>
+                    <button onclick="adjustCount(${denom.value}, -1)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-rose-500/12 hover:bg-rose-500/22 border-rose-400/20 text-rose-200 disabled:opacity-25 ${btnText} font-extrabold tabular-nums">-1</button>
+                    <button onclick="adjustCount(${denom.value}, -5)"  ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-rose-500/[0.08] hover:bg-rose-500/18 border-rose-400/15 text-rose-300/90 disabled:opacity-25 ${btnText} font-bold tabular-nums">-5</button>
+                    <button onclick="adjustCount(${denom.value}, -10)" ${appState.isLocked || count === 0 ? 'disabled' : ''} class="btn-press btn-tactile h-full ${btnMinH} rounded-lg sm:rounded-xl bg-rose-500/[0.08] hover:bg-rose-500/18 border-rose-400/15 text-rose-300/90 disabled:opacity-25 ${btnText} font-bold tabular-nums">-10</button>
                 </div>
             `;
             return card;
@@ -788,17 +827,21 @@
             const actualDelta = next - current;
             if (actualDelta === 0) return;
 
-            acc.counts[denomValue] = next;
             const unit = denomValue >= 100 ? '張' : '枚';
             const desc = actualDelta > 0
                 ? `放入 $${denomValue} × ${actualDelta}${unit}`
                 : `取出 $${denomValue} × ${Math.abs(actualDelta)}${unit}`;
+            pushUndoSnapshot(desc);
+
+            acc.counts[denomValue] = next;
             addLog(acc.id, acc.name, desc, actualDelta * denomValue);
             if (navigator.vibrate) navigator.vibrate(12);
             lastPulseDenom = denomValue;
             lastPulseDir = actualDelta > 0 ? 'up' : 'down';
             saveState();
             renderAll();
+            const sign = actualDelta > 0 ? '+' : '-';
+            showToast(`${sign}$${formatNum(Math.abs(actualDelta * denomValue))}（$${denomValue} × ${Math.abs(actualDelta)}${unit}）`);
         }
 
         function addLog(accountId, accountName, desc, diff) {
@@ -1338,6 +1381,62 @@
                 showToast('複製失敗');
             }
             document.body.removeChild(textarea);
+        }
+
+        function exportSpreadsheetCSV() {
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const dateStr = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+            const fileStamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+
+            const csvCell = v => {
+                const s = String(v ?? '');
+                return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+            };
+
+            const rows = [
+                ['總務現金盤點試算表', `匯出時間：${dateStr}`],
+                [],
+                ['分類', '帳戶名稱', '面額', '類型', '數量', '小計']
+            ];
+
+            appState.subFunds.forEach(sf => {
+                DENOMINATIONS.forEach(d => {
+                    const qty = sf.counts[d.value] || 0;
+                    if (qty > 0 || d.value !== 2000) {
+                        rows.push(['細項', sf.name, d.value, d.type === 'bill' ? '紙鈔' : '硬幣', qty, qty * d.value]);
+                    }
+                });
+                const t = calcAccountTotals(sf);
+                rows.push(['細項小計', sf.name, '', `紙鈔 $${t.bills} / 硬幣 $${t.coins}`, '', t.total]);
+                rows.push([]);
+            });
+
+            const subTotals = calcSubFundsOnlyTotals();
+            rows.push(['細項總計（不含總會費）', '', '', `紙鈔 $${subTotals.bills} / 硬幣 $${subTotals.coins}`, '', subTotals.total]);
+            rows.push([]);
+
+            const dues = appState.clubDues;
+            DENOMINATIONS.forEach(d => {
+                const qty = dues.counts[d.value] || 0;
+                if (qty > 0 || d.value !== 2000) {
+                    rows.push(['總會費（獨立）', dues.name, d.value, d.type === 'bill' ? '紙鈔' : '硬幣', qty, qty * d.value]);
+                }
+            });
+            const duesTotals = calcAccountTotals(dues);
+            rows.push(['總會費小計', dues.name, '', `紙鈔 $${duesTotals.bills} / 硬幣 $${duesTotals.coins}`, '', duesTotals.total]);
+
+            const csvContent = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `總務帳本_${fileStamp}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast('已匯出試算表 (.csv)');
         }
 
         // ==================== 11. 通用工具 ====================
