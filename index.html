@@ -366,10 +366,6 @@
                     <span>匯出試算表（Excel / Google 試算表）</span>
                     <span class="text-xs text-emerald-300">.CSV</span>
                 </button>
-                <button onclick="toggle2000Bill(); closeModal('more-modal');" class="w-full py-2.5 px-3.5 rounded-xl surface-elevated hover:bg-white/10 text-left text-sm font-semibold text-white flex items-center justify-between">
-                    <span>顯示 $2000 紙鈔（上排擴展為 5 張）</span>
-                    <span id="modal-2000-status" class="text-xs px-2 py-0.5 rounded bg-white/10 text-[#D4AF37]">關閉</span>
-                </button>
                 <button onclick="closeModal('more-modal'); openConsolidateModal();" class="w-full py-2.5 px-3.5 rounded-xl surface-elevated hover:bg-white/10 text-left text-sm font-semibold text-white flex items-center justify-between">
                     <span>細項合併張數總覽（不含總會費）</span>
                     <span class="text-xs text-[#8E8E93]">→</span>
@@ -563,7 +559,7 @@
         const DEFAULT_STATE = {
             activeAccountId: 'sub-anniversary',
             lastSubFundId: 'sub-anniversary',
-            show2000: false,
+            show2000: true,
             isLocked: false,
             subFunds: [
                 { id: 'sub-anniversary', name: '校慶周邊款項', counts: createEmptyCounts() },
@@ -619,7 +615,7 @@
                         if (typeof parsed.clubDues.counts[d.value] !== 'number') parsed.clubDues.counts[d.value] = 0;
                     });
                 }
-                if (typeof parsed.show2000 !== 'boolean') parsed.show2000 = false;
+                parsed.show2000 = true;
                 if (typeof parsed.isLocked !== 'boolean') parsed.isLocked = false;
                 if (!Array.isArray(parsed.quickLinks)) {
                     parsed.quickLinks = JSON.parse(JSON.stringify(DEFAULT_STATE.quickLinks));
@@ -1351,7 +1347,8 @@
 
         function openMoreModal() {
             const acc = getActiveAccount();
-            document.getElementById('modal-2000-status').textContent = appState.show2000 ? '已開啟' : '關閉';
+            const status2000El = document.getElementById('modal-2000-status');
+            if (status2000El) status2000El.textContent = '已開啟';
             document.getElementById('modal-logs-count').textContent = `${appState.logs.length} 筆`;
             document.getElementById('modal-current-acc-name').textContent = acc.name;
             openModal('more-modal');
@@ -1858,7 +1855,7 @@
                         appState = {
                             activeAccountId: remote.activeAccountId || remote.subFunds[0]?.id || 'sub-anniversary',
                             lastSubFundId: remote.lastSubFundId || remote.subFunds[0]?.id || 'sub-anniversary',
-                            show2000: Boolean(remote.show2000),
+                            show2000: true,
                             isLocked: Boolean(remote.isLocked),
                             subFunds: remote.subFunds,
                             clubDues: remote.clubDues,
