@@ -2,7 +2,7 @@
 <html lang="zh-TW" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>總務新台幣帳本｜單屏免捲動極簡版</title>
     <link rel="icon" type="image/svg+xml" href="icon.svg">
     <link rel="icon" type="image/png" href="icon-512.png">
@@ -143,7 +143,7 @@
         }
     </style>
 </head>
-<body class="h-[100dvh] w-screen overflow-hidden flex flex-col px-2.5 sm:px-4 py-2 sm:py-3 selection:bg-[#D4AF37]/30 selection:text-white">
+<body class="h-[100dvh] w-screen overflow-hidden flex flex-col px-2.5 sm:px-4 selection:bg-[#D4AF37]/30 selection:text-white" style="padding-top: max(0.5rem, env(safe-area-inset-top)); padding-bottom: max(0.5rem, env(safe-area-inset-bottom));">
 
     <!-- ==================== 0. 帳本登入遮罩（簡易帳號 + 密碼/PIN 碼，每人獨立帳本） ==================== -->
     <div id="auth-overlay" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/95 backdrop-blur-md p-4">
@@ -174,59 +174,70 @@
         </div>
     </div>
 
-    <!-- ==================== 1. 極簡單行頂部工具列 (約 48px~54px) ==================== -->
-    <header class="shrink-0 flex items-center justify-between gap-2 mb-2">
-        <!-- 左側：雙軌金額切換膠囊（細項總計 vs 獨立總會費） -->
-        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 overflow-x-auto no-scrollbar">
-            <!-- 膠囊 A：細項總計（點擊切換細項或展開分區管理） -->
-            <button onclick="handleSubFundsCapsuleClick()" id="capsule-subfunds" class="btn-press shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-2 transition">
-                <div class="text-left leading-tight">
-                    <div class="text-[10px] sm:text-[11px] font-semibold opacity-75 flex items-center gap-1">
-                        <span>細項總計</span>
-                        <span class="opacity-60">▾</span>
+    <!-- ==================== 1. 響應式頂部工具列（手機雙排防擠壓 / 平板桌面單排） ==================== -->
+    <header class="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
+        <!-- 第一排（手機）：左側雙軌金額膠囊 + 右側核心控制（復原 / 鎖定 / 更多） -->
+        <div class="flex items-center justify-between gap-1.5 min-w-0 sm:contents">
+            <!-- 左側：雙軌金額切換膠囊（細項總計 vs 獨立總會費） -->
+            <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
+                <!-- 膠囊 A：細項總計（點擊切換細項或展開分區管理） -->
+                <button onclick="handleSubFundsCapsuleClick()" id="capsule-subfunds" class="btn-press shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-2 transition">
+                    <div class="text-left leading-tight">
+                        <div class="text-[10px] sm:text-[11px] font-semibold opacity-75 flex items-center gap-1">
+                            <span>細項總計</span>
+                            <span class="opacity-60">▾</span>
+                        </div>
+                        <div class="text-xs sm:text-sm font-black tabular-nums">$<span id="subfunds-total">0</span></div>
                     </div>
-                    <div class="text-xs sm:text-sm font-black tabular-nums">$<span id="subfunds-total">0</span></div>
-                </div>
-            </button>
+                </button>
 
-            <!-- 膠囊 B：總會費（獨立專區，不納入細項） -->
-            <button onclick="selectDuesAccount()" id="capsule-dues" class="btn-press shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-2 transition">
-                <div class="text-left leading-tight">
-                    <div class="text-[10px] sm:text-[11px] font-semibold text-[#D4AF37] flex items-center gap-1">
-                        <span>總會費</span>
-                        <span class="hidden sm:inline text-[9px] px-1 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/30">獨立</span>
+                <!-- 膠囊 B：總會費（獨立專區，不納入細項） -->
+                <button onclick="selectDuesAccount()" id="capsule-dues" class="btn-press shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl flex items-center gap-2 transition">
+                    <div class="text-left leading-tight">
+                        <div class="text-[10px] sm:text-[11px] font-semibold text-[#D4AF37] flex items-center gap-1">
+                            <span>總會費</span>
+                            <span class="hidden sm:inline text-[9px] px-1 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/30">獨立</span>
+                        </div>
+                        <div class="text-xs sm:text-sm font-black text-[#D4AF37] tabular-nums">$<span id="dues-total">0</span></div>
                     </div>
-                    <div class="text-xs sm:text-sm font-black text-[#D4AF37] tabular-nums">$<span id="dues-total">0</span></div>
-                </div>
-            </button>
+                </button>
+            </div>
+
+            <!-- 手機第一排右側 / 桌面右側功能鈕 -->
+            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 sm:order-3">
+                <span id="sync-status-badge" class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 text-[10px] font-semibold text-[#8E8E93]" title="Firebase 雲端同步狀態">
+                    <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-[#8E8E93]"></span>
+                    <span id="sync-text">連線中</span>
+                </span>
+                <button id="undo-btn" onclick="undoLastAction()" disabled class="btn-press px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl surface-elevated hover:bg-white/10 disabled:opacity-30 text-xs font-semibold text-amber-300 border-amber-400/30 transition" title="復原上一步操作">
+                    復原
+                </button>
+                <button id="lock-toggle-btn" onclick="toggleLock()" class="btn-press px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#8E8E93]" title="鎖定／解鎖帳本（同步儲存）">
+                    未鎖定
+                </button>
+                <button onclick="openChangeModal()" class="hidden sm:inline-flex btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#F5F5F7]" title="收款與智慧找零計算機">
+                    找零計算
+                </button>
+                <button onclick="copyReportToClipboard()" class="hidden sm:inline-flex btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#D4AF37] border-[#D4AF37]/30" title="一鍵複製 LINE 報表">
+                    複製報表
+                </button>
+                <button onclick="openMoreModal()" class="btn-press px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-bold text-[#8E8E93] hover:text-white" title="更多設定（細項總覽 / 異動紀錄 / 匯出）">
+                    •••
+                </button>
+            </div>
         </div>
 
-        <!-- 中間：自訂快捷連結列（跨裝置雲端同步） -->
-        <div id="quick-links-bar" class="flex items-center gap-1.5 min-w-0 overflow-x-auto no-scrollbar">
-            <!-- JS 動態生成快捷連結膠囊 + 管理鈕 -->
-        </div>
-
-        <!-- 右側：精簡功能按鈕列 -->
-        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            <span id="sync-status-badge" class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 text-[10px] font-semibold text-[#8E8E93]" title="Firebase 雲端同步狀態">
-                <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-[#8E8E93]"></span>
-                <span id="sync-text">連線中</span>
-            </span>
-            <button id="undo-btn" onclick="undoLastAction()" disabled class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 disabled:opacity-30 text-xs font-semibold text-amber-300 border-amber-400/30 transition" title="復原上一步操作">
-                復原
-            </button>
-            <button id="lock-toggle-btn" onclick="toggleLock()" class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#8E8E93]" title="鎖定／解鎖帳本（同步儲存）">
-                未鎖定
-            </button>
-            <button onclick="openChangeModal()" class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#F5F5F7]" title="收款與智慧找零計算機">
+        <!-- 第二排（手機）：找零計算 / 複製報表 + 快捷連結列；桌面直接置中顯示快捷連結 -->
+        <div class="flex items-center gap-1.5 min-w-0 overflow-x-auto no-scrollbar sm:order-2 sm:flex-1">
+            <button onclick="openChangeModal()" class="sm:hidden btn-press shrink-0 px-2.5 py-1.5 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#F5F5F7]">
                 找零計算
             </button>
-            <button onclick="copyReportToClipboard()" class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#D4AF37] border-[#D4AF37]/30" title="一鍵複製 LINE 報表">
+            <button onclick="copyReportToClipboard()" class="sm:hidden btn-press shrink-0 px-2.5 py-1.5 rounded-xl surface-elevated hover:bg-white/10 text-xs font-semibold text-[#D4AF37] border-[#D4AF37]/30">
                 複製報表
             </button>
-            <button onclick="openMoreModal()" class="btn-press px-2.5 py-2 rounded-xl surface-elevated hover:bg-white/10 text-xs font-bold text-[#8E8E93] hover:text-white" title="更多設定（$2000顯示 / 細項總覽 / 異動紀錄）">
-                •••
-            </button>
+            <div id="quick-links-bar" class="flex items-center gap-1.5 min-w-0 shrink-0">
+                <!-- JS 動態生成快捷連結膠囊 + 管理鈕 -->
+            </div>
         </div>
     </header>
 
@@ -1021,19 +1032,16 @@
             const coinDenoms = DENOMINATIONS.filter(d => d.type === 'coin');
 
             // 永遠維持「上排全紙鈔、下排全硬幣」，且在單屏高度內不捲動
-            if (show2000) {
-                // 5 張紙鈔在上方（小螢幕 3+2 雙排、大螢幕 5 欄單排）
-                billsGrid.className = 'flex-[1.15] min-h-0 grid grid-cols-3 lg:grid-cols-5 gap-1.5 sm:gap-2.5';
-                coinsGrid.className = 'flex-1 min-h-0 grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2.5';
-            } else {
-                // 4 張紙鈔在上方、4 枚硬幣在下方
-                billsGrid.className = 'flex-1 min-h-0 grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2.5';
-                coinsGrid.className = 'flex-1 min-h-0 grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2.5';
-            }
+            // 手機 5 張紙鈔用 6 欄網格：上排 3 張各佔 2 欄、下排 2 張各佔 3 欄（填滿無空洞）；大螢幕 5 欄單排
+            billsGrid.className = 'flex-[1.12] min-h-0 grid grid-cols-6 lg:grid-cols-5 gap-1.5 sm:gap-2.5';
+            coinsGrid.className = 'flex-1 min-h-0 grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2.5';
 
             billsGrid.innerHTML = '';
-            billDenoms.forEach(denom => {
-                billsGrid.appendChild(createDenominationCard(denom, acc.counts[denom.value] || 0, isDues, show2000));
+            billDenoms.forEach((denom, idx) => {
+                const isTopRow3 = idx < 3;
+                const card = createDenominationCard(denom, acc.counts[denom.value] || 0, isDues, isTopRow3);
+                card.classList.add(isTopRow3 ? 'col-span-2' : 'col-span-3', 'lg:col-span-1');
+                billsGrid.appendChild(card);
             });
 
             coinsGrid.innerHTML = '';
