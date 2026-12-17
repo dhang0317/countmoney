@@ -141,9 +141,19 @@
         .concentric-inner {
             border-radius: var(--inner-r);
         }
+        .app-shell {
+            padding-top: max(0.5rem, env(safe-area-inset-top));
+            padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+        }
+        @media (display-mode: standalone) and (max-width: 639px) {
+            .app-shell {
+                padding-top: max(2.5rem, env(safe-area-inset-top));
+                padding-bottom: max(1rem, env(safe-area-inset-bottom));
+            }
+        }
     </style>
 </head>
-<body class="h-[100dvh] w-screen overflow-hidden flex flex-col px-2.5 sm:px-4 selection:bg-[#D4AF37]/30 selection:text-white" style="padding-top: max(0.5rem, env(safe-area-inset-top)); padding-bottom: max(0.5rem, env(safe-area-inset-bottom));">
+<body class="app-shell h-[100dvh] w-screen overflow-hidden flex flex-col px-2.5 sm:px-4 selection:bg-[#D4AF37]/30 selection:text-white">
 
     <!-- ==================== 0. 帳本登入遮罩（簡易帳號 + 密碼/PIN 碼，每人獨立帳本） ==================== -->
     <div id="auth-overlay" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/95 backdrop-blur-md p-4">
