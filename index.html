@@ -161,7 +161,7 @@
             <div class="text-center mb-5">
                 <img src="icon.svg" alt="Icon" class="w-12 h-12 mx-auto mb-3">
                 <h1 class="text-lg font-black text-white tracking-tight">總務新台幣帳本</h1>
-                <p class="text-xs text-[#8E8E93] mt-1">輸入帳號與密碼／PIN 碼，開啟你的獨立雲端帳本</p>
+                <p id="auth-subtitle" class="text-xs text-[#8E8E93] mt-1">輸入帳號與密碼／PIN 碼，開啟你的獨立雲端帳本</p>
             </div>
             <form onsubmit="handleLoginSubmit(event)" class="space-y-3">
                 <div>
@@ -181,6 +181,15 @@
                     相同「帳號＋密碼」可在手機、平板、電腦即時同步；不同帳密會各自建立獨立帳本。
                 </p>
             </div>
+        </div>
+    </div>
+
+    <!-- 雲端同步載入遮罩（避免初次同步前閃現 $0） -->
+    <div id="sync-loading-overlay" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/90 backdrop-blur-sm p-4">
+        <div class="surface-card rounded-2xl px-6 py-5 border border-white/15 text-center">
+            <div class="w-6 h-6 mx-auto mb-2.5 rounded-full border-2 border-[#D4AF37] border-t-transparent animate-spin"></div>
+            <div class="text-sm font-bold text-white">正在同步雲端帳本…</div>
+            <div class="text-xs text-[#8E8E93] mt-1">請稍候片刻</div>
         </div>
     </div>
 
@@ -1724,12 +1733,62 @@
             return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
         }
 
-        function showAuthOverlay() {
-            const el = document.getElementById('auth-overlay');
+        const SESSION_IDLE_MS = 30 * 60 * 1000; // 閒置超過 30 分鐘自動要求重新登入
+        const LAST_ACTIVE_KEY = 'ntd_ledger_last_active_v1';
+        let lastTouchTs = 0;
+
+        function touchActivity() {
+            const now = Date.now();
+            if (now - lastTouchTs < 15000) return;
+            lastTouchTs = now;
+            try { localStorage.setItem(LAST_ACTIVE_KEY, String(now)); } catch (e) {}
+        }
+
+        function isSessionExpiredOrStale() {
+            if (!currentSession) return false;
+            const lastActive = Number(localStorage.getItem(LAST_ACTIVE_KEY) || 0);
+            if (!lastActive || (Date.now() - lastActive > SESSION_IDLE_MS)) {
+                return true;
+            }
+            // 若本機快取被系統清空（會導致畫面變 $0），也強制要求重新登入同步
+            if (!localStorage.getItem(getActiveStorageKey())) {
+                return true;
+            }
+            return false;
+        }
+
+        function showSyncLoading() {
+            const el = document.getElementById('sync-loading-overlay');
             if (!el) return;
             el.classList.remove('hidden');
             el.classList.add('flex');
-            setTimeout(() => document.getElementById('login-username')?.focus(), 50);
+        }
+
+        function hideSyncLoading() {
+            const el = document.getElementById('sync-loading-overlay');
+            if (!el) return;
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function showAuthOverlay(reasonMsg) {
+            const el = document.getElementById('auth-overlay');
+            const sub = document.getElementById('auth-subtitle');
+            if (sub) {
+                sub.textContent = reasonMsg || '輸入帳號與密碼／PIN 碼，開啟你的獨立雲端帳本';
+            }
+            if (!el) return;
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+            const userInput = document.getElementById('login-username');
+            const pinInput = document.getElementById('login-pin');
+            setTimeout(() => {
+                if (userInput && userInput.value.trim()) {
+                    pinInput?.focus();
+                } else {
+                    userInput?.focus();
+                }
+            }, 50);
         }
 
         function hideAuthOverlay() {
@@ -1746,13 +1805,35 @@
             }
         }
 
+        function requireRelogin(reasonMsg) {
+            const prevUser = currentSession?.username || '';
+            if (typeof window.disconnectCloudLedger === 'function') {
+                window.disconnectCloudLedger();
+            }
+            currentSession = null;
+            localStorage.removeItem(AUTH_KEY);
+            undoStack.length = 0;
+            hideSyncLoading();
+            updateAuthDisplay();
+            const userInput = document.getElementById('login-username');
+            if (userInput && prevUser && prevUser !== '共用帳本 (main)') {
+                userInput.value = prevUser;
+            }
+            showAuthOverlay(reasonMsg);
+        }
+
         function activateSession(session) {
             currentSession = session;
             localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+            try { localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now())); } catch (e) {}
             undoStack.length = 0;
+            const hasLocalCache = Boolean(localStorage.getItem(getActiveStorageKey()));
             appState = loadState();
             updateAuthDisplay();
             hideAuthOverlay();
+            if (!hasLocalCache) {
+                showSyncLoading();
+            }
             renderAll();
             if (typeof window.connectCloudLedger === 'function') {
                 window.connectCloudLedger(session.docId);
@@ -1779,22 +1860,43 @@
         }
 
         function logoutLedger() {
-            if (typeof window.disconnectCloudLedger === 'function') {
-                window.disconnectCloudLedger();
-            }
-            currentSession = null;
-            localStorage.removeItem(AUTH_KEY);
-            undoStack.length = 0;
-            updateAuthDisplay();
-            showAuthOverlay();
+            requireRelogin('已登出，請重新登入帳本');
             showToast('已登出帳本');
         }
 
+        function checkIdleOnResume() {
+            if (currentSession && isSessionExpiredOrStale()) {
+                requireRelogin('閒置較久，請重新登入以同步最新雲端帳本');
+            }
+        }
+
+        ['pointerdown', 'keydown'].forEach(evt => {
+            window.addEventListener(evt, () => {
+                if (currentSession) touchActivity();
+            }, { passive: true });
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                checkIdleOnResume();
+            }
+        });
+
+        window.addEventListener('pageshow', (e) => {
+            if (e.persisted) checkIdleOnResume();
+        });
+
         window.addEventListener('DOMContentLoaded', () => {
             updateAuthDisplay();
+            if (currentSession && isSessionExpiredOrStale()) {
+                requireRelogin('閒置較久，請重新登入以同步最新雲端帳本');
+                return;
+            }
             renderAll();
             if (!currentSession) {
                 showAuthOverlay();
+            } else {
+                touchActivity();
             }
         });
     </script>
@@ -1857,10 +1959,11 @@
                     if (!snap.exists()) {
                         setSyncStatus('syncing', '初始化');
                         setDoc(activeLedgerRef, { ...appState, updatedAt: Date.now() })
-                            .then(() => setSyncStatus('ok', '已同步'))
+                            .then(() => { setSyncStatus('ok', '已同步'); hideSyncLoading(); })
                             .catch((err) => {
                                 console.error('Firebase 初始化寫入失敗:', err);
                                 setSyncStatus('err', '權限未開');
+                                hideSyncLoading();
                             });
                         return;
                     }
@@ -1885,9 +1988,11 @@
                         isApplyingRemote = false;
                     }
                     setSyncStatus('ok', '已同步');
+                    hideSyncLoading();
                 }, (err) => {
                     console.error('Firebase 同步失敗:', err);
                     setSyncStatus('err', '離線');
+                    hideSyncLoading();
                 });
             };
 
